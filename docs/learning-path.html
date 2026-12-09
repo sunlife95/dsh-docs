@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>从零到能开发自己的 Agent · 学习路线图 · 学习与部署</title>
+<meta name="description" content="八个阶段、约 26 小时课程 + 动手，从 AI 心智模型走到毕业项目。基于 Claude Academy 官方课程整理。">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="dot"></span><span class="name">学习与部署</span></a>
+  <nav class="topnav">
+    <a href="index.html">首页</a>
+    <a href="learning-path.html" aria-current="page">学习路线</a>
+    <a href="deployment.html">部署方案</a>
+  </nav>
+</header>
+<div class="shell">
+  <aside class="toc">
+    <p class="toc-title">本页目录</p>
+    <ul><li><a href="#s1">0. 这份计划怎么用</a></li><li><a href="#s2">1. 总览</a></li><li><a href="#s3">S0 · 环境与账号（1–2 小时）</a></li><li><a href="#s4">S1 · 建立 AI 心智模型（约 7.5 小时）</a></li><li><a href="#s5">S2 · 把 AI 用进真实工作（约 2.5 小时）</a></li><li><a href="#s6">S3 · 先用熟一个 agent：Claude Code（约 4.25 小时）</a></li><li><a href="#s7">S4 · 动手造 agent（约 11.5 小时）★ 核心阶段</a><ul><li><a href="#s8">4.1 概念先行</a></li><li><a href="#s9">4.2 系统学（主力课程，可拆成两周）</a></li><li><a href="#s10">4.3 打通"外部世界"</a></li></ul></li><li><a href="#s11">S5 · 毕业项目（10–15 小时）</a><ul><li><a href="#s12">候选 A：个人知识库 agent</a></li><li><a href="#s13">候选 B：代码库巡检 agent</a></li><li><a href="#s14">候选 C：信息采集 + 报告 agent</a></li><li><a href="#s15">毕业验收清单</a></li></ul></li><li><a href="#s16">2. 八周日历（每周 6–10 小时）</a></li><li><a href="#s17">3. 加餐（做完毕业项目再看，别提前）</a></li><li><a href="#s18">4. 五个常见坑</a></li><li><a href="#s19">5. 换挡：按你的情况微调</a></li><li><a href="#s20">附：一页速查</a></li></ul>
+  </aside>
+  <main>
+    <article>
+      <blockquote><p>依据 Claude Academy 与 Claude Code 官方文档现行课程整理（2026-12）。目标：不是&quot;看完课&quot;，而是<strong>能独立设计、实现、评测并上线一个自己的 agent</strong>。</p></blockquote>
+<h2 id="s1">0. 这份计划怎么用</h2>
+<p><strong>假设</strong>（不符合可自行调整，见文末&quot;换挡&quot;）：</p>
+<ul><li>会写一点代码（Python 或任意一门语言），命令行不陌生</li><li>每周能投入 6–10 小时 → 约 <strong>8 周</strong>完成；全职投入约 <strong>4 周</strong></li><li>目标是做 agent，不是做算法研究：<strong>不需要</strong>先学机器学习数学、训练模型</li></ul>
+<p><strong>三条原则</strong>：</p>
+<ol><li><strong>先当 agent 的用户，再当 agent 的开发者</strong>。Claude Code 本身就是一个成熟的 agent，先用熟它，再拆开它。</li><li><strong>每节课必须配一次动手</strong>。看课时间约 26 小时，但真正的学习发生在你写代码、被报错卡住的时候。</li><li><strong>每阶段有验收物</strong>。产出物交不出来，就不要进入下一阶段。</li></ol>
+<h2 id="s2">1. 总览</h2>
+<div class="table-scroll"><table><thead><tr><th>阶段</th><th>主题</th><th>官方课程</th><th>课程时长</th><th>产出物</th></tr></thead><tbody><tr><td>S0</td><td>环境与账号</td><td>—</td><td>1–2 h</td><td>可用的 Python/Node 环境 + API key</td></tr><tr><td>S1</td><td>AI 心智模型</td><td>AI Fluency + AI capabilities</td><td>7.5 h</td><td>一页&quot;能力边界清单&quot;</td></tr><tr><td>S2</td><td>把 AI 用进日常</td><td>Claude 101</td><td>2.5 h</td><td>一个真实工作流跑通</td></tr><tr><td>S3</td><td>用 agent 干活</td><td>Claude Code 101 + in action + skills + subagents</td><td>4.25 h</td><td>用 Claude Code 交付一个真实改动</td></tr><tr><td>S4</td><td>造 agent</td><td>Claude Platform 101 + Building with the Claude API + MCP</td><td>11.5 h</td><td>手写 agent loop + 自己的 MCP server</td></tr><tr><td>S5</td><td>毕业项目</td><td>—</td><td>10–15 h</td><td>一个可演示、有评测的 agent</td></tr></tbody></table></div>
+<p>课程总时长 ≈ <strong>26 小时</strong>；含动手与踩坑，实际约 <strong>60–70 小时</strong>。</p>
+<h2 id="s3">S0 · 环境与账号（1–2 小时）</h2>
+<p>做这几件事就够了，不要在这卡住：</p>
+<ul class="task-list"><li>注册 Claude 账号（claude.ai），登录 <a href="https://academy.claude.com/courses">Claude Academy</a> 才能保存进度、拿结业徽章</li><li>注册 <a href="https://platform.claude.com/">Claude Console</a>，创建 API key，<strong>充值少量额度</strong>（后面 S4 的实验要花几美元量级）</li><li>本机装好：Python 3.11+、Node 20+、Git、一个编辑器</li><li>（可选但强烈建议）装 Claude Code 并用起来：<code>npm install -g @anthropic-ai/claude-code</code>，然后 <code>claude</code> 登录</li><li>收藏两个入口：<ul><li>课程：<a href="https://academy.claude.com/courses">academy.claude.com/courses</a></li><li>中文文档：<a href="https://code.claude.com/docs/zh-CN/quickstart">code.claude.com/docs/zh-CN/quickstart</a></li></ul></li></ul>
+<blockquote><p>⚠️ 课程 demo 用 Anthropic API。如果你暂时不想付费：MCP、agent loop、工具调用这些概念是通用的，可以换任何模型跑通同样的实验，但课程里的示例代码要改 SDK 调用——会多花一点时间。</p></blockquote>
+<h2 id="s4">S1 · 建立 AI 心智模型（约 7.5 小时）</h2>
+<p><strong>为什么先学这个</strong>：不知道 LLM 哪里会坏，你写出的 agent 就只会在 demo 里好用。</p>
+<div class="table-scroll"><table><thead><tr><th>顺序</th><th>课程</th><th>规模</th><th>重点</th></tr></thead><tbody><tr><td>1</td><td><a href="https://academy.claude.com/courses/ai-fluency-framework-foundations">AI Fluency: Framework and foundations</a></td><td>14 节 · 4 h</td><td>4D 框架：Delegation / Description / Discernment / Diligence，即&quot;该给 AI 什么、怎么描述、怎么判断好坏、怎么负责&quot;</td></tr><tr><td>2</td><td><a href="https://academy.claude.com/courses/ai-capabilities-and-limitations">AI capabilities and limitations</a></td><td>13 节 · 3.5 h</td><td>next-token prediction、知识从哪来、工作记忆、可控性、上下文上限</td></tr></tbody></table></div>
+<p>时间紧可以二选一：只上第 2 门（3.5 h），它是后面所有设计决策的地基。</p>
+<p><strong>动手（当天做完）</strong>：</p>
+<ul class="task-list"><li>选 3 个你真会交给 AI 的任务，各试一次，记下它做得好/翻车的地方</li><li>补 3 个短教程（各 5 分钟）：<a href="https://academy.claude.com/tutorials/what-happens-when-you-talk-to-ai">AI 说话时到底发生了什么</a>、<a href="https://academy.claude.com/tutorials/why-do-ai-models-hallucinate">为什么模型会幻觉</a>、<a href="https://academy.claude.com/tutorials/what-is-sycophancy-in-ai-models">什么是谄媚</a></li></ul>
+<p><strong>验收</strong>：写出半页《LLM 能力边界清单》</p>
+<ul class="task-list"><li>3 件它稳定做好的事</li><li>3 件它不可靠的事（编造、过度顺从、长上下文遗忘…）</li><li>每一件不可靠的事，你要用什么机制兜住（检索、工具校验、eval、人工确认）</li></ul>
+<blockquote><p>只要你想做 agent，这份清单以后就是你的&quot;故障预案&quot;。</p></blockquote>
+<h2 id="s5">S2 · 把 AI 用进真实工作（约 2.5 小时）</h2>
+<div class="table-scroll"><table><thead><tr><th>课程</th><th>规模</th><th>重点</th></tr></thead><tbody><tr><td><a href="https://academy.claude.com/courses/claude-101">Claude 101</a></td><td>13 节 · 2.5 h</td><td>产品全貌、提示方式、Projects/Artifacts/研究等用法</td></tr></tbody></table></div>
+<p><strong>动手</strong>：</p>
+<ul class="task-list"><li>挑一个你每周都要做的重复工作（写周报、整理资料、做表格、读论文），用 Claude 完整跑通一次</li><li>把有效的那几段提示词存下来，形成你自己的提示词库</li></ul>
+<p><strong>验收</strong>：</p>
+<ul class="task-list"><li>这个任务的实际耗时比以前少了，且你能说清<strong>为什么</strong>有效</li><li>你至少能说出一种&quot;AI 肯定做不好&quot;的判断依据</li></ul>
+<h2 id="s6">S3 · 先用熟一个 agent：Claude Code（约 4.25 小时）</h2>
+<p><strong>为什么在造 agent 之前先学这个</strong>：它把 agentic loop、工具、权限、上下文管理全都实现好了。你在这里形成的直觉，就是 S4 要写的东西。</p>
+<div class="table-scroll"><table><thead><tr><th>顺序</th><th>课程</th><th>规模</th><th>重点</th></tr></thead><tbody><tr><td>1</td><td><a href="https://academy.claude.com/courses/claude-code-101">Claude Code 101</a></td><td>12 节 · 1.5 h</td><td>agentic loop、上下文窗口、工具与权限、Plan Mode、Explore→Plan→Code→Commit、CLAUDE.md</td></tr><tr><td>2</td><td><a href="https://academy.claude.com/courses/claude-code-in-action">Claude Code in action</a></td><td>9 节 · 1 h</td><td>长会话steering、rewind、hooks、headless、定时任务、无人值守验证</td></tr><tr><td>3</td><td><a href="https://academy.claude.com/courses/introduction-to-agent-skills">Introduction to agent skills</a></td><td>6 节 · 1 h</td><td>SKILL.md、渐进式披露、skills 与 CLAUDE.md/subagent/MCP 的取舍</td></tr><tr><td>4</td><td><a href="https://academy.claude.com/courses/introduction-to-subagents">Introduction to subagents</a></td><td>4 节 · 0.75 h</td><td>独立上下文、结构化返回、何时该用/不该用</td></tr></tbody></table></div>
+<p>配套读（中文，按需查）：<a href="https://code.claude.com/docs/zh-CN/quickstart">快速入门</a>、<a href="https://code.claude.com/docs/en/how-claude-code-works">它是怎么工作的</a>、<a href="https://code.claude.com/docs/en/best-practices">最佳实践</a>。</p>
+<p><strong>动手</strong>：</p>
+<ul class="task-list"><li>拿一个你自己的真实小项目，走一遍 Explore → Plan → Code → Commit</li><li>写一个 <code>CLAUDE.md</code>（项目约定 + 常用命令）</li><li>写一个 skill（比如&quot;发布前检查清单&quot;），验证它会被自动触发</li><li>建一个 subagent（比如&quot;代码审查员&quot;），让它返回结构化结论</li></ul>
+<p><strong>验收</strong>：</p>
+<ul class="task-list"><li>你能画出一次完整对话的循环：模型输出 → 工具调用 → 结果回填 → 下一步决策</li><li>你能解释 <code>/compact</code>、<code>/clear</code>、<code>/context</code> 分别解决什么问题</li><li>你敢让它无人值守跑 30 分钟，并且知道怎么验证结果</li></ul>
+<blockquote><p>如果你已经每天在用 Claude Code，这段可以压缩到 2 小时，只补 in action 的自动化部分。</p></blockquote>
+<h2 id="s7">S4 · 动手造 agent（约 11.5 小时）★ 核心阶段</h2>
+<p>这是从&quot;用 agent&quot;跨到&quot;造 agent&quot;的地方。<strong>顺序不能乱</strong>：先理解 API 与循环，再上大课，最后做 MCP。</p>
+<h3 id="s8">4.1 概念先行</h3>
+<div class="table-scroll"><table><thead><tr><th>课程</th><th>规模</th><th>重点</th></tr></thead><tbody><tr><td><a href="https://academy.claude.com/courses/claude-platform-101">Claude Platform 101</a></td><td>13 节 · 1.5 h</td><td>一次请求里有什么、<strong>手写 agent loop</strong>、tool use、thinking、Skills、MCP、上下文管理四模式、managed agents</td></tr></tbody></table></div>
+<h3 id="s9">4.2 系统学（主力课程，可拆成两周）</h3>
+<div class="table-scroll"><table><thead><tr><th>课程</th><th>规模</th><th>重点</th></tr></thead><tbody><tr><td><a href="https://academy.claude.com/courses/building-with-the-claude-api">Building with the Claude API</a></td><td>67 节 · 9 h · 8 测验</td><td>提示工程、评测、tool use、RAG、扩展思考/缓存、MCP、agent 架构（并行/链式/路由）</td></tr></tbody></table></div>
+<p>按需取舍（时间紧时的最小集）：</p>
+<ol><li>Accessing the API（认证、消息格式、流式、结构化输出）</li><li>Prompt evaluation（<strong>别跳过</strong>，这是判断 agent 好坏的唯一手段）</li><li>Tool use（工具 schema、多轮工具调用、结果回填）</li><li>Agent 架构（parallelization / chaining / routing）</li><li>之后按你的项目补 RAG 或 prompt caching</li></ol>
+<h3 id="s10">4.3 打通&quot;外部世界&quot;</h3>
+<div class="table-scroll"><table><thead><tr><th>课程</th><th>规模</th><th>前提</th></tr></thead><tbody><tr><td><a href="https://academy.claude.com/courses/introduction-to-model-context-protocol">Introduction to Model Context Protocol</a></td><td>10 节 · 1 h</td><td>Python + async/await + API key</td></tr></tbody></table></div>
+<p>用 Python SDK 从零写 MCP server 和 client，掌握三个原语：<strong>tools（模型控制）、resources（应用控制）、prompts（用户控制）</strong>，并用 Inspector 调试。</p>
+<p><strong>动手（这一段决定成败，逐条做完）</strong>：</p>
+<ul class="task-list"><li><strong>不用任何框架</strong>，纯 <code>anthropic</code> SDK 手写一个 agent loop：while True 调模型 → 有 tool_use 就执行 → 回填 → 直到 end_turn</li><li>给它加 2 个自定义工具（一个读文件/查数据库，一个真的动手做事）</li><li>故意让它失败：给一个坏参数、给一个超长输入、让它调不存在的工具，观察并加固</li><li>做一次最小 eval：10 条测试输入 + 期望结果，跑出通过率</li><li>写一个 MCP server（比如&quot;读本地笔记&quot;或&quot;查内部 API&quot;），接到 Claude Code 里用起来</li><li>记录一次完整会话的 token 与花费，算出单次任务成本</li></ul>
+<p><strong>验收</strong>：</p>
+<ul class="task-list"><li>能在白板上讲清 agent loop 每一轮发生了什么、上下文怎么增长、什么时候会爆</li><li>你能说清&quot;什么时候该用 workflow，什么时候才需要 agent&quot;——多数场景其实用不上 agent</li><li>你的 MCP server 能被别的客户端复用</li></ul>
+<h2 id="s11">S5 · 毕业项目（10–15 小时）</h2>
+<p>选<strong>一个</strong>做完，比三个都碰一半强。</p>
+<h3 id="s12">候选 A：个人知识库 agent</h3>
+<ul><li>输入：本地文档/笔记（PDF、md）</li><li>能力：检索 + 引用原文页码 + 不知道就说不知道</li><li>技术点：RAG、chunking、embeddings、MCP server、引用</li><li>难点：召回质量、防止编造</li></ul>
+<h3 id="s13">候选 B：代码库巡检 agent</h3>
+<ul><li>能力：定时读仓库 → 跑测试 → 定位失败 → 生成报告/开 PR</li><li>技术点：headless 运行、CLAUDE.md、hooks 校验、定时任务</li><li>难点：验证无人值守结果是否可信</li></ul>
+<h3 id="s14">候选 C：信息采集 + 报告 agent</h3>
+<ul><li>能力：抓取指定来源 → 结构化抽取 → 生成日报 → 定时推送</li><li>技术点：web fetch / 搜索工具、结构化输出、调度、失败重试</li><li>难点：来源可靠性、去重、成本控制</li></ul>
+<h3 id="s15">毕业验收清单</h3>
+<ul class="task-list"><li><strong>一句话成功标准</strong>：什么样算成功，可判定（不是&quot;感觉不错&quot;）</li><li><strong>评测集</strong>：≥10 条用例，有通过率，改动后能复跑对比</li><li><strong>工具设计</strong>：每个工具描述清楚输入输出、边界、错误处理（文档质量决定 agent 质量）</li><li><strong>权限与边界</strong>：哪些操作必须人工确认，哪些可以自动执行</li><li><strong>成本上限</strong>：单次任务 token/费用上限，超了怎么降级</li><li><strong>失败可见</strong>：出错时日志/追踪能让你 5 分钟内定位问题</li><li><strong>README</strong>：怎么跑、怎么评测、已知限制</li><li><strong>跑一次无人值守</strong>：给它一个任务，你去干别的，回来验收</li></ul>
+<p>做到这 8 条，你就已经能开发自己的 agent 了——剩下的是规模和产品问题。</p>
+<h2 id="s16">2. 八周日历（每周 6–10 小时）</h2>
+<div class="table-scroll"><table><thead><tr><th>周</th><th>主线</th><th>时长</th><th>里程碑</th></tr></thead><tbody><tr><td>1</td><td>S0 环境 + S1 AI Fluency</td><td>6 h</td><td>环境就绪；AI Fluency 结业</td></tr><tr><td>2</td><td>S1 AI capabilities + 能力边界清单</td><td>6 h</td><td>清单写完，能判断&quot;这活 AI 干不了&quot;</td></tr><tr><td>3</td><td>S2 Claude 101 + 真实工作流</td><td>6 h</td><td>一个重复工作被自动化</td></tr><tr><td>4</td><td>S3 Claude Code 101 + in action</td><td>7 h</td><td>用 Claude Code 真实交付一次改动</td></tr><tr><td>5</td><td>S3 skills + subagents + Platform 101</td><td>7 h</td><td>手写 agent loop 跑通</td></tr><tr><td>6</td><td>Building with the Claude API（前半：API/评测/工具）</td><td>8 h</td><td>自定义工具 + 10 条评测集</td></tr><tr><td>7</td><td>Building with the Claude API（后半）+ MCP</td><td>8 h</td><td>自己的 MCP server 上线</td></tr><tr><td>8</td><td>毕业项目</td><td>10 h</td><td>8 条验收清单全过</td></tr></tbody></table></div>
+<p><strong>四周冲刺版</strong>（每周 15–18 小时）：S1 只上 AI capabilities（3.5 h）→ S2 跳过（边用边学）→ S3 只上 Claude Code 101 + in action（2.5 h）→ S4 全上（11.5 h）→ S5 用两周做项目。</p>
+<h2 id="s17">3. 加餐（做完毕业项目再看，别提前）</h2>
+<ul><li><a href="https://academy.claude.com/courses/model-context-protocol-advanced-topics">Model Context Protocol: Advanced topics</a>：MCP 进阶</li><li><a href="https://academy.claude.com/courses/ai-fluency-for-builders">AI Fluency for builders</a>（9 节 · 3 h）：把 4D 框架落到&quot;验收测试先写、AI 产出五维评审&quot;上，做产品的人特别值</li><li><a href="https://academy.claude.com/collections/human-agent-teams">Building effective human-agent teams</a>：人机分工与协作模式</li><li><a href="https://www.anthropic.com/research/building-effective-agents">Building effective agents</a>：Anthropic 工程博客，agent 架构的经典篇（2024 年的文章，页首有 2026 的更新指引）</li><li><a href="https://github.com/anthropics/claude-cookbooks">claude-cookbooks</a>：可直接跑的 notebook，含基础 workflow 与 agent 模式</li><li><a href="https://code.claude.com/docs/en/agent-sdk/overview">Agent SDK 文档</a>：想用现成 SDK 而不是自己写 loop 时看，含 <a href="https://code.claude.com/docs/en/agent-sdk/examples">examples</a></li><li>短教程（各 10–20 分钟）：<a href="https://academy.claude.com/tutorials/tokens-and-embeddings">tokens 与成本</a>、<a href="https://academy.claude.com/tutorials/parametric-memory-and-context">上下文如何影响表现与花费</a></li></ul>
+<h2 id="s18">4. 五个常见坑</h2>
+<ol><li><strong>一上来学多 agent 编排</strong>。单 agent + 好工具能解决 90% 的问题；先证明简单方案不够用。</li><li><strong>只上课不写码</strong>。课程 26 小时，动手 40 小时，比例大约 1:1.5。</li><li><strong>不做评测</strong>。&quot;改了个提示词感觉变好了&quot;是幻觉，10 条用例的通过率才作数。</li><li><strong>工具描述写得很随意</strong>。agent 的瓶颈通常不在模型，在你给的 agent-computer interface（工具名、参数、示例、边界）。</li><li><strong>不管成本与上下文</strong>。长会话会爆窗口、账单会涨；先设上限再优化。</li></ol>
+<h2 id="s19">5. 换挡：按你的情况微调</h2>
+<div class="table-scroll"><table><thead><tr><th>你的情况</th><th>调整</th></tr></thead><tbody><tr><td>完全零基础（没写过代码）</td><td>先补 Python 基础 2 周，S1–S2 不变，S3 只做 101，S4 的 MCP 课推迟</td></tr><tr><td>有后端经验</td><td>S0/S2 跳过，S1 只看 capabilities，直接从 S3 开始</td></tr><tr><td>只有 2 周</td><td>走四周冲刺版去掉 S5 的&quot;评测集&quot;，先跑通再补</td></tr><tr><td>不想用 Anthropic API</td><td>概念全保留；S4 的代码改成本地/其他模型，MCP 与 agent loop 部分几乎不用改</td></tr><tr><td>想直接做产品</td><td>S3 之后加 AI Fluency for builders，毕业项目选 B 或 C</td></tr></tbody></table></div>
+<h2 id="s20">附：一页速查</h2>
+<pre><code>S1  AI Fluency (4h) + AI capabilities (3.5h)      → 能力边界清单
+S2  Claude 101 (2.5h)                              → 一个真实工作流
+S3  CC101 (1.5h) + in action (1h)
+    + skills (1h) + subagents (0.75h)              → 用 agent 交付真改动
+S4  Platform 101 (1.5h) + Building with API (9h)
+    + MCP (1h)                                     → 手写 loop + 自己的 MCP server
+S5  毕业项目 (10–15h)                              → 有评测、有边界、跑得起来</code></pre>
+      <footer class="pagefoot">
+        <span>生成于 2026-12-09</span>
+        <span>纯静态站点 · 无后端 · 无追踪</span>
+        <a href="index.html">← 回到首页</a>
+      </footer>
+    </article>
+  </main>
+</div>
+<script src="assets/app.js"></script>
+</body>
+</html>

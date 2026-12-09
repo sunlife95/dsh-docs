@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>把 DSH Web GUI 发布到公网 · 实施方案（不动手版） · 学习与部署</title>
+<meta name="description" content="本机、隧道、Codespaces 三种形态的取舍，附带反向代理的硬性要求与安全清单。">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="dot"></span><span class="name">学习与部署</span></a>
+  <nav class="topnav">
+    <a href="index.html">首页</a>
+    <a href="learning-path.html">学习路线</a>
+    <a href="deployment.html" aria-current="page">部署方案</a>
+  </nav>
+</header>
+<div class="shell">
+  <aside class="toc">
+    <p class="toc-title">本页目录</p>
+    <ul><li><a href="#s1">0. 先搞清楚"部署什么"</a></li><li><a href="#s2">1. 现状盘点（本机实测）</a></li><li><a href="#s3">2. 硬性机制（读懂了再动手）</a><ul><li><a href="#s4">2.1 监听与围栏</a></li><li><a href="#s5">2.2 反向代理必须满足的四条</a></li></ul></li><li><a href="#s6">3. 方案 A：Cloudflare Tunnel + Access（推荐）</a><ul><li><a href="#s7">3.1 前提</a></li><li><a href="#s8">3.2 装依赖</a></li><li><a href="#s9">3.3 建隧道</a></li><li><a href="#s10">3.4 启动 DSH（web profile）</a></li><li><a href="#s11">3.5 配 Access（第二道门）</a></li><li><a href="#s12">3.6 开机自启</a></li></ul></li><li><a href="#s13">4. 方案 B：Tailscale（只在自己设备间）</a><ul><li><a href="#s14">4.1 两步走</a></li></ul></li><li><a href="#s15">5. 方案 C：云主机（7×24 在线）</a></li><li><a href="#s16">6. 验收与排错</a><ul><li><a href="#s17">6.1 三段验证</a></li><li><a href="#s18">6.2 症状对照</a></li><li><a href="#s19">6.3 不确定、需实测确认的点</a></li></ul></li><li><a href="#s20">7. 安全清单（真正重要的一节）</a></li><li><a href="#s21">8. 成本与可用性</a></li><li><a href="#s22">9. 我的建议顺序</a></li><li><a href="#s23">10. 能不能放到 GitHub 上</a><ul><li><a href="#s24">10.1 先分清 GitHub 提供的三种东西</a></li><li><a href="#s25">10.2 Codespaces 方案（本质是"借用一台云电脑"）</a></li><li><a href="#s26">10.3 Codespaces 的硬限制</a></li><li><a href="#s27">10.4 那到底该怎么选</a></li></ul></li><li><a href="#s28">附：涉及的官方文档位置（本机已装版本）</a></li></ul>
+  </aside>
+  <main>
+    <article>
+      <blockquote><p>依据本机安装的 DSH 0.2.2-rc.5 文档：<code>docs/user/guide/public-deployments.md</code>、<code>@deepseek-ai/dsh-web-app/README.md</code>（Listening, trust, and public deployments）、<code>@deepseek-ai/dsh-host-webserver/README.md</code>。本文只描述步骤与取舍，不执行任何改动。</p></blockquote>
+<h2 id="s1">0. 先搞清楚&quot;部署什么&quot;</h2>
+<div class="table-scroll"><table><thead><tr><th>你以为在部署</th><th>实际是什么</th></tr></thead><tbody><tr><td>一个网页</td><td>一个<strong>能读写你这台机器文件、执行命令、请求你批准操作</strong>的 agent，外面套了一个聊天界面</td></tr><tr><td>分享一个链接</td><td>分享一把<strong>能进入这台机器的钥匙</strong>（URL 里带进程凭证）</td></tr></tbody></table></div>
+<p>所以真正的目标是三件事，缺一不可：</p>
+<ol><li><strong>可达</strong>：外部浏览器能连到 GUI</li><li><strong>可信</strong>：DSH 的 Host 围栏认得这个域名</li><li><strong>受限</strong>：只有你能进来，且进来后能干的事有边界</li></ol>
+<h2 id="s2">1. 现状盘点（本机实测）</h2>
+<ul><li>当前是 <strong>Desktop 安装</strong>，<code>DSH_PROFILE=desktop</code>，GUI 监听 <code>127.0.0.1:59943</code> —— 仅本机可达</li><li><code>node</code> / <code>npm</code> / <code>dsh</code> / <code>cloudflared</code> / <code>tailscale</code> 均<strong>未安装</strong></li><li>Desktop 版没有传 <code>--trusted-host</code> 的入口（它把 GUI 当本机应用用）</li></ul>
+<p><strong>结论</strong>：公网访问要另起一个 <code>--profile web</code> 的实例，而不是改造 Desktop。两者可以并存（不同端口、不同 profile），互不影响。</p>
+<h2 id="s3">2. 硬性机制（读懂了再动手）</h2>
+<h3 id="s4">2.1 监听与围栏</h3>
+<div class="table-scroll"><table><thead><tr><th>机制</th><th>行为</th><th>对你的影响</th></tr></thead><tbody><tr><td><code>--host</code></td><td>只接受<strong>一个具体的本机 IP</strong>，通配地址（0.0.0.0）启动即被拒绝</td><td>想省事就保持 loopback，让隧道来连</td></tr><tr><td><code>--trusted-host</code></td><td>Host/Origin 围栏的放行名单，默认只接受绑定 IP 本身</td><td><strong>不写 = 所有 API 403</strong>，哪怕代理完全正确</td></tr><tr><td><code>--public-url</code></td><td>只负责&quot;广告&quot;外部地址（打印的 URL、<code>DSH_WEB_URL</code>、agent 上下文）</td><td>不负责放行、不负责路由、不负责 cookie</td></tr><tr><td>认证</td><td>打印 URL 里的 launch token 换签名 session cookie；每个 API 调用和 WebSocket 都校验</td><td><strong>URL 即凭证</strong>，且每次重启是新 token</td></tr><tr><td>TLS</td><td><code>--tls-cert</code> / <code>--tls-key</code>，只读取一次，不续期、不重定向、无 ACME</td><td>证书过期 = 打不开，得手动换</td></tr></tbody></table></div>
+<h3 id="s5">2.2 反向代理必须满足的四条</h3>
+<ol><li><strong>原样转发 <code>Host</code></strong>（浏览器看到的域名），不能改写成 <code>localhost:3080</code></li><li><strong>剥掉 mount 前缀</strong>（如 <code>/ui/api/x</code> 必须以 <code>/api/x</code> 到达监听器）</li><li><strong>转发 WebSocket upgrade</strong>，保留 <code>Upgrade</code> / <code>Connection</code> 头</li><li><strong>改写 cookie 作用域</strong>：后端是明文 HTTP 时，代理要把 <code>Path</code> 改到 mount 下，并在 HTTPS 侧补 <code>Secure</code></li></ol>
+<blockquote><p><strong>简化建议</strong>：不要用路径前缀。让 DSH 挂在<strong>独立子域名根路径</strong>（<code>https://dsh.example.com/</code>），第 2、4 条直接消失，故障面小一半。下文主方案都按无前缀写。</p></blockquote>
+<h2 id="s6">3. 方案 A：Cloudflare Tunnel + Access（推荐）</h2>
+<p><strong>效果</strong>：<code>https://dsh.example.com</code> 任意浏览器可开，先过邮箱验证，再过 DSH 的 token。 <strong>不开放任何入站端口</strong>，cloudflared 是主动向外建连。</p>
+<h3 id="s7">3.1 前提</h3>
+<ul><li>一个域名，且已托管在 Cloudflare（NS 指过去）</li><li>本机装 Node 24+（DSH 要求 <code>node &gt;= 24.9.0</code>）</li></ul>
+<h3 id="s8">3.2 装依赖</h3>
+<pre><code class="language-powershell">winget install OpenJS.NodeJS.LTS
+winget install --id Cloudflare.cloudflared
+node -v
+npm i -g @deepseek-ai/dsh
+dsh --version</code></pre>
+<h3 id="s9">3.3 建隧道</h3>
+<pre><code class="language-powershell">cloudflared tunnel login
+cloudflared tunnel create dsh
+cloudflared tunnel route dns dsh dsh.example.com</code></pre>
+<p><code>~\.cloudflared\config.yml</code>：</p>
+<pre><code class="language-yaml">tunnel: dsh
+credentials-file: C:\Users\Administrator\.cloudflared\&lt;tunnel-id&gt;.json
+
+ingress:
+  - hostname: dsh.example.com
+    service: http://127.0.0.1:3080
+    originRequest:
+      httpHostHeader: dsh.example.com   # 关键：否则 Host 是 localhost:3080，围栏 403
+      noTLSVerify: false
+  - service: http_status:404</code></pre>
+<blockquote><p><code>httpHostHeader</code> 这一行是最容易踩的坑。cloudflared 默认会把 <code>Host</code> 设成源站地址，而 DSH 的围栏要求它等于你 <code>--trusted-host</code> 写的域名。<strong>配完先用 curl 验证</strong>（见 §6）。</p></blockquote>
+<h3 id="s10">3.4 启动 DSH（web profile）</h3>
+<pre><code class="language-powershell">dsh --profile web --no-open --port 3080 `
+    --public-url https://dsh.example.com/ `
+    --trusted-host dsh.example.com</code></pre>
+<ul><li>不带 <code>--host</code> → 仍然只听 <code>127.0.0.1</code>，公网根本碰不到端口</li><li>启动会打印一条 <code>dsh web:</code> 开头的带 token URL，<strong>这就是钥匙</strong>，别贴到群里</li><li>token 每次重启都会变：把输出重定向到日志，重启后从日志里取</li></ul>
+<pre><code class="language-powershell">dsh --profile web --no-open --port 3080 --public-url https://dsh.example.com/ --trusted-host dsh.example.com *&gt; C:\dsh\web.log</code></pre>
+<h3 id="s11">3.5 配 Access（第二道门）</h3>
+<p>Cloudflare Zero Trust → <strong>Access → Applications → Add a self-hosted application</strong>：</p>
+<ul><li>Application domain：<code>dsh.example.com</code></li><li>Policy：<code>Allow</code> → Include → <strong>Emails</strong> → 你自己的邮箱</li><li>登录方式选 One-time PIN（免配置 IdP）</li></ul>
+<p>配完后的访问链：<code>浏览器 → Cloudflare 登录 → cloudflared → DSH token → cookie</code>。</p>
+<h3 id="s12">3.6 开机自启</h3>
+<pre><code class="language-powershell">cloudflared service install</code></pre>
+<p>DSH 用任务计划程序：触发器&quot;登录时&quot;，操作 <code>dsh</code>，参数同 §3.4，勾&quot;不管用户是否登录都运行&quot;、工作目录设为你的工作区目录。</p>
+<p><strong>顺序</strong>：先 DSH 后隧道（隧道连不上会重试，反过来 DSH 起来了但页面 502）。</p>
+<h2 id="s13">4. 方案 B：Tailscale（只在自己设备间）</h2>
+<p><strong>效果</strong>：手机/笔记本/公司电脑装 Tailscale 后访问，不暴露公网。安全性最好，配置最少。</p>
+<h3 id="s14">4.1 两步走</h3>
+<pre><code class="language-powershell">winget install --id tailscale.tailscale
+tailscale up
+tailscale serve --bg 3080        # 把 https://&lt;机器名&gt;.&lt;tailnet&gt;.ts.net 反代到本地 3080</code></pre>
+<p>DSH 启动参数：</p>
+<pre><code class="language-powershell">dsh --profile web --no-open --port 3080 `
+    --public-url https://&lt;机器名&gt;.&lt;tailnet&gt;.ts.net/ `
+    --trusted-host &lt;机器名&gt;.&lt;tailnet&gt;.ts.net</code></pre>
+<ul><li><code>tailscale serve</code> 提供受信任的 TLS 证书，DSH 侧不用配证书</li><li>必须写 <code>--trusted-host</code> 为 MagicDNS 名字，否则同样 403</li><li>只装 Tailscale 的设备能连；别人的电脑不行</li></ul>
+<p><strong>何时选它</strong>：只在自己手机上偶尔用 → 选它；要在任何浏览器（含别人电脑）打开 → 选方案 A。</p>
+<h2 id="s15">5. 方案 C：云主机（7×24 在线）</h2>
+<p>适合&quot;这台 Windows 会关机/睡眠&quot;的情况。代价：agent 操作的是云上的文件，不是本机的。</p>
+<pre><code class="language-bash"># Ubuntu 22.04+
+curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
+sudo apt install -y nodejs
+sudo npm i -g @deepseek-ai/dsh
+
+# /etc/systemd/system/dsh.service
+[Unit]
+Description=DSH Web
+After=network.target
+
+[Service]
+User=dsh
+WorkingDirectory=/home/dsh/workspace
+Environment=DEEPSEEK_API_KEY=sk-...
+ExecStart=/usr/bin/dsh --profile web --no-open --port 3080 \
+  --public-url https://dsh.example.com/ --trusted-host dsh.example.com
+Restart=always
+
+[Install]
+WantedBy=multi-user.target</code></pre>
+<p>Caddy 在前（自动 TLS，Host 默认透传）：</p>
+<pre><code class="language-caddyfile">dsh.example.com {
+    reverse_proxy 127.0.0.1:3080
+}</code></pre>
+<p><strong>注意</strong>：Caddy 默认会转发 WebSocket（无需额外配置），但<strong>不要</strong>加 <code>header_up Host {upstream_hostport}</code> 之类的改写。</p>
+<h2 id="s16">6. 验收与排错</h2>
+<h3 id="s17">6.1 三段验证</h3>
+<pre><code class="language-powershell"># 1) 隧道通不通（应返回 200 或 302，不是 502）
+curl.exe -I https://dsh.example.com/
+
+# 2) 围栏认不认这个 Host（把 token 换成日志里那条）
+curl.exe -i &quot;https://dsh.example.com/?token=&lt;TOKEN&gt;&quot;
+#    期望：302 + Set-Cookie 指向无 token 地址
+
+# 3) WebSocket 是否 101
+#    浏览器 F12 → Network → WS，刷新页面，看是否 101 Switching Protocols</code></pre>
+<h3 id="s18">6.2 症状对照</h3>
+<div class="table-scroll"><table><thead><tr><th>症状</th><th>原因</th><th>修法</th></tr></thead><tbody><tr><td>所有 API 403，页面能开</td><td><code>--trusted-host</code> 没写 / 与浏览器域名不一致 / 代理改了 Host</td><td>补 <code>--trusted-host</code>，检查 <code>httpHostHeader</code></td></tr><tr><td>502 / 1033</td><td>隧道起来了，DSH 没起来或端口不对</td><td>先启 DSH，再 <code>curl 127.0.0.1:3080</code></td></tr><tr><td>刷新就掉登录</td><td>cookie <code>Path</code> 与 mount 不匹配、或 HTTPS 侧少了 <code>Secure</code></td><td>改用无前缀子域名（推荐），或让代理改写</td></tr><tr><td>页面能开但发消息没反应</td><td>WebSocket 没转发</td><td>代理加 upgrade 支持</td></tr><tr><td>每次重启打不开</td><td>launch token 变了</td><td>从日志取新 URL；或长期不重启</td></tr><tr><td>手机能开、公司电脑打不开</td><td>公司网络拦 WebSocket</td><td>换方案 B，或让 IT 放行</td></tr></tbody></table></div>
+<h3 id="s19">6.3 不确定、需实测确认的点</h3>
+<ul><li>cloudflared 的 <code>httpHostHeader</code> 默认行为（本文按&quot;默认设成源站地址&quot;处理，配好后用 §6.1 第 2 条复核）</li><li>DSH 打印 URL 的 token 参数名与完整形态（以实际日志为准，不要照抄本文示例）</li></ul>
+<h2 id="s20">7. 安全清单（真正重要的一节）</h2>
+<ul class="task-list"><li><strong>只监听 loopback</strong>，不用 <code>--host</code>，端口永不出网</li><li><strong><code>--trusted-host</code> 只写你自己的域名</strong>，不要图省事加 <code>*</code></li><li><strong>Access 策略锁死邮箱</strong>，不要用 <code>Everyone</code></li><li><strong>打印的 URL 当密码对待</strong>：不入群、不进截图、不进公开仓库</li><li><strong>工作区最小化</strong>：<code>--profile web</code> 的工作目录指向一个专用文件夹，别指向 <code>C:\Users\Administrator</code></li><li><strong>保留审批环节</strong>：不要为了省事把权限模式调到自动执行；远程有人点&quot;批准&quot;是这个产品的前提</li><li><strong>单独的系统账户</strong>跑这个服务（Windows 上新建本地用户），限制它能碰的文件</li><li><strong>日志留存</strong>：<code>web.log</code> + cloudflared 日志，出事后能查谁在什么时候执行了什么</li><li><strong>定期看会话记录</strong>：DSH 的 session 历史就是审计日志</li><li><strong>知道爆炸半径</strong>：拿到 token + 过了 Access 的人，等于坐在你这台机器前</li></ul>
+<h2 id="s21">8. 成本与可用性</h2>
+<div class="table-scroll"><table><thead><tr><th>项</th><th>费用</th><th>备注</th></tr></thead><tbody><tr><td>Cloudflare Tunnel</td><td>免费</td><td>带宽无额外收费</td></tr><tr><td>Cloudflare Access</td><td>免费（≤50 用户）</td><td>个人用完全够</td></tr><tr><td>域名</td><td>≈ ¥70/年</td><td>必须有，且托管在 Cloudflare</td></tr><tr><td>Tailscale</td><td>个人免费</td><td>设备数上限 100</td></tr><tr><td>VPS</td><td>≈ $5/月起</td><td>只有方案 C 需要</td></tr></tbody></table></div>
+<p><strong>可用性</strong>：方案 A/B 依赖这台 Windows 开着且不休眠。合盖睡眠 = 服务掉线。长期用建议关掉睡眠、或用一台常开的小主机/NAS。</p>
+<h2 id="s22">9. 我的建议顺序</h2>
+<ol><li><strong>先用方案 B 跑通</strong>（30 分钟，无域名依赖），验证&quot;远程能用&quot;这件事本身是否满足你的需求</li><li>确实需要&quot;任何浏览器都能开&quot;了，再上方案 A，把 Tailscale 作为备用通道保留</li><li>永远不要在路由器上给 3080 做端口转发——那等于把 agent 的 shell 直接挂在公网上</li></ol>
+<h2 id="s23">10. 能不能放到 GitHub 上</h2>
+<h3 id="s24">10.1 先分清 GitHub 提供的三种东西</h3>
+<div class="table-scroll"><table><thead><tr><th>GitHub 服务</th><th>是不是运行时</th><th>能不能跑 DSH</th></tr></thead><tbody><tr><td><strong>Pages</strong></td><td>只托管静态文件，没有服务端执行</td><td>❌ 不行。它不跑 Node，不接 WebSocket，没有任何后端</td></tr><tr><td><strong>Actions</strong></td><td>临时容器，任务跑完即销毁</td><td>❌ 不行。单 job 上限 6 小时、<strong>不接受任何入站连接</strong>，没有公网入口</td></tr><tr><td><strong>Codespaces</strong></td><td>一台真实的云端 Linux 开发机（容器）</td><td>✅ 可以，且是&quot;部署到 GitHub&quot;唯一现实的形态</td></tr></tbody></table></div>
+<blockquote><p>顺带一句：把常驻服务挂在 Actions 里跑还违反 GitHub 的使用条款（Actions 只能用于与项目构建/测试/部署相关的活动），别走这条路。</p></blockquote>
+<h3 id="s25">10.2 Codespaces 方案（本质是&quot;借用一台云电脑&quot;）</h3>
+<p><strong>这不是部署，是租一台临时的机器</strong>，但对你&quot;不想开本机&quot;的诉求是有效的。</p>
+<p><strong>第一步：仓库里声明环境</strong>（<code>.devcontainer/devcontainer.json</code>）</p>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;dsh&quot;,
+  &quot;image&quot;: &quot;mcr.microsoft.com/devcontainers/javascript-node:24&quot;,
+  &quot;postCreateCommand&quot;: &quot;npm i -g @deepseek-ai/dsh&quot;,
+  &quot;forwardPorts&quot;: [3080],
+  &quot;portsAttributes&quot;: {
+    &quot;3080&quot;: { &quot;visibility&quot;: &quot;private&quot;, &quot;label&quot;: &quot;DSH Web&quot; }
+  }
+}</code></pre>
+<p><strong>第二步：把密钥放进 Codespaces Secrets</strong> 仓库 Settings → Secrets → Codespaces → 新建 <code>DEEPSEEK_API_KEY</code>。别提交到仓库里。</p>
+<p><strong>第三步：在 Codespace 终端启动</strong></p>
+<p>Codespaces 内置两个环境变量，正好解决 <code>--public-url</code> 要提前知道域名的问题：</p>
+<pre><code class="language-bash">dsh --profile web --no-open --port 3080 \
+  --public-url &quot;https://${CODESPACE_NAME}-3080.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}/&quot; \
+  --trusted-host &quot;${CODESPACE_NAME}-3080.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}&quot;</code></pre>
+<p><strong>第四步：拿 token 打开</strong></p>
+<p>端口转发 URL 形如 <code>https://&lt;codespace&gt;-3080.app.github.dev</code>（在 Ports 面板可见）。把终端打印的 <code>?token=...</code> 拼到它后面打开，换到 cookie 后就能正常用了。</p>
+<p><code>visibility: private</code> 意味着<strong>访问前先要 GitHub 登录</strong>——这相当于自带了 Access 那层门，比裸奔安全。</p>
+<h3 id="s26">10.3 Codespaces 的硬限制</h3>
+<div class="table-scroll"><table><thead><tr><th>限制</th><th>数值</th><th>意味着</th></tr></thead><tbody><tr><td>无操作自动暂停</td><td>默认 30 分钟（最长可调到 4 小时）</td><td>挂机不可行，回来要重新启动</td></tr><tr><td>免费额度</td><td>120 core-hours/月 + 15 GB 存储（Free 计划）</td><td>2 核机器≈60 小时/月，够演示，不够 7×24</td></tr><tr><td>停止后的保留期</td><td>30 天</td><td>期间不清理会被删除，数据一起没</td></tr><tr><td>生命周期</td><td>可以随时重建/删除</td><td><code>/workspaces</code> 之外的东西不留；会话历史随容器走</td></tr><tr><td>计费</td><td>运行才算，停止只算存储</td><td>忘了停会烧额度</td></tr></tbody></table></div>
+<h3 id="s27">10.4 那到底该怎么选</h3>
+<pre><code>只是偶尔在外面用一下、或者给别人看演示   → Codespaces（免费额度够）
+要 7×24 随时能开、不想管额度             → 便宜的 VPS（§5）
+想省钱又不想放云上                       → 家里小主机/NAS + Cloudflare Tunnel（§3）</code></pre>
+<p><strong>GitHub 真正适合干的活</strong>：存代码、存 <code>.devcontainer</code> 环境声明、存配置模板。用它可以做到&quot;换任何一台机器，30 分钟内把同样的 DSH 环境拉起来&quot;——这是 GitOps 意义上的部署，不是运行时。</p>
+<h2 id="s28">附：涉及的官方文档位置（本机已装版本）</h2>
+<pre><code>&lt;DSH_INSTALL_DIR&gt;/docs/user/guide/public-deployments.md          # 反向代理发布
+&lt;DSH_INSTALL_DIR&gt;/docs/user/guide/index.md                       # Web UI 使用
+&lt;node_modules&gt;/@deepseek-ai/dsh-web-app/README.md                # --host/--port/--public-url/--trusted-host/--tls-*
+&lt;node_modules&gt;/@deepseek-ai/dsh-host-webserver/README.md          # 监听、TLS、无全局鉴权</code></pre>
+      <footer class="pagefoot">
+        <span>生成于 2026-12-09</span>
+        <span>纯静态站点 · 无后端 · 无追踪</span>
+        <a href="index.html">← 回到首页</a>
+      </footer>
+    </article>
+  </main>
+</div>
+<script src="assets/app.js"></script>
+</body>
+</html>
