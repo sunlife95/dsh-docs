@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模块二 · Claude Platform 101 · 学习与部署</title>
+<meta name="description" content="13 讲：从一次 API 调用到手写 agent loop、工具、思考、上下文管理。">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="dot"></span><span class="name">学习与部署</span></a>
+  <nav class="topnav">
+    <a href="index.html">首页</a>
+    <a href="learning-path.html">学习路线</a>
+    <a href="deployment.html">部署方案</a>
+    <a href="course-00.html" aria-current="page">课程</a>
+  </nav>
+</header>
+<div class="shell">
+  <aside class="toc">
+    <p class="toc-title">本页目录</p>
+    <ul><li><a href="#s1">这个模块在讲什么</a></li><li><a href="#s2">学完能做什么</a></li><li><a href="#s3">第 1 讲 · 什么是 Claude Platform（6 min）</a></li><li><a href="#s4">第 2 讲 · 第一次 API 调用（5 min）</a></li><li><a href="#s5">第 3 讲 · 选对模型（5 min）</a></li><li><a href="#s6">第 4 讲 · agent loop 详解（7 min）</a></li><li><a href="#s7">第 5 讲 · 什么是 tool use（8 min）</a></li><li><a href="#s8">第 6 讲 · 什么是 thinking（5 min）</a></li><li><a href="#s9">第 7 讲 · 内置工具（6 min）</a></li><li><a href="#s10">第 8 讲 · Skills（6 min）</a></li><li><a href="#s11">第 9 讲 · MCP（6 min）</a></li><li><a href="#s12">第 10 讲 · 上下文管理（6 min）</a></li><li><a href="#s13">第 11 讲 · 什么是 managed agents（7 min）</a></li><li><a href="#s14">第 12 讲 · 搭建你的第一个 managed agent（8 min）</a></li><li><a href="#s15">第 13 讲 · 用 Claude Code 构建（5 min）</a></li><li><a href="#s16">模块小结</a></li></ul>
+  </aside>
+  <main>
+    <article>
+      <blockquote><p>原课：<a href="https://academy.claude.com/courses/claude-platform-101">Claude Platform 101</a> · 13 讲 · 标称 1.5 小时 讲义约 3.5 小时（含动手）。这是整条路径的<strong>分水岭</strong>：前面你是 agent 的用户，从这里开始你写 agent。</p></blockquote>
+<h2 id="s1">这个模块在讲什么</h2>
+<p>一条 <code>messages.create</code> 调用只换回一次回答。要让 Claude 自己去查、自己改、自己重试，你得亲手把&quot;发消息 → 跑工具 → 回填结果 → 再发&quot;这个循环写出来。</p>
+<p>这 13 讲从一次请求长什么样开始，把这个循环拆开、跑通，再一层层往上加：工具、思考、内置工具、Skills、MCP、上下文管理，最后交给你托管（managed agents）或者干脆用 Claude Code 让 AI 帮你写。</p>
+<p><strong>这一模块的代码要真跑。</strong> 读代码学不会循环，只有被 <code>stop_reason</code> 和 <code>tool_use_id</code> 折磨过一次才算懂。</p>
+<h2 id="s2">学完能做什么</h2>
+<ul><li>从零手写一个带自定义工具的 agent，不依赖任何框架</li><li>说清 <code>stop_reason</code> 每种取值该怎么处理，以及漏掉分支会付出什么代价</li><li>判断一个任务该用 Haiku 还是 Opus，怎么用 20–30 个样本做这个决定</li><li>用四种上下文管理手段分别对付三种失效模式</li><li>知道什么时候该把循环交给 managed agents</li></ul>
+<h2 id="s3">第 1 讲 · 什么是 Claude Platform（6 min）</h2>
+<p><strong>一句话</strong>：用代码调用 Claude 的基础设施，让你把 Claude 接入已有产品，而不只是在浏览器里聊天。</p>
+<p><strong>要点</strong></p>
+<ul><li>四部分：任意语言可调的 REST API、多语言 SDK、CLI、以及管理 key / 用量 / managed agents / prompt 测试的 console。</li><li>三个层次，口诀是 <strong>build with primitives, scale on infrastructure, run with control</strong>：<ul><li><strong>primitives</strong> —— Messages API、tool use、files、web search、code execution、MCP servers、skills</li><li><strong>infrastructure</strong> —— managed agents、retries、queues、observability</li><li><strong>controls</strong> —— dashboards、evals</li></ul></li><li>一次 <code>messages.create</code> 控制四件事：<code>model</code>（用哪个模型）、<code>max_tokens</code>（响应长度上限）、<code>system</code>（角色与语气）、<code>messages</code>（user / assistant 输入）。</li><li>简单起草任务用 Haiku 就够；需要 agent 时交给 managed agents，不必自建运行时。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-python">import anthropic
+
+client = anthropic.Anthropic()
+
+response = client.messages.create(
+    model=&quot;claude-haiku-4-5&quot;,   # Haiku: a good fit for a simple drafting task
+    max_tokens=1024,
+    system=TONE_AND_GUIDELINES,
+    messages=[{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: ticket_content}],
+)
+
+draft = &quot;&quot;.join(block.text for block in response.content if block.type == &quot;text&quot;)</code></pre>
+<p><strong>练习</strong>：跑通这个 help desk 例子，把 <code>system</code> 换成你团队的真实语气规范（例如&quot;简洁、不超过 80 字、先道歉再给方案&quot;），对同一张工单生成两版对比。</p>
+<p><strong>坑</strong>：不要从零做 chatbot。页面强调的是<strong>给已有产品加一个 Draft reply 按钮</strong>；需要 agent 时也别自己维护运行时。</p>
+<h2 id="s4">第 2 讲 · 第一次 API 调用（5 min）</h2>
+<p><strong>一句话</strong>：不到 20 行代码，把一段有 bug 的代码发给 Claude，取回一段结构化评审意见。</p>
+<p><strong>要点</strong></p>
+<ul><li>在 <code>platform.claude.com</code> 取 API key；调用前确认 Console 的 Billing 页有余额。</li><li>key 写进 <code>.env.local</code> 的一行 <code>ANTHROPIC_API_KEY=</code>，并把该文件加进 <code>.gitignore</code>。</li><li>每次调用都走 <code>messages.create</code>，必须提供 model、max_tokens、messages。</li><li><code>system</code> 放 persona；<code>messages</code> 里的 role 只能是 <code>user</code> 或 <code>assistant</code>。</li><li>响应 <code>content</code> 是 <strong>block 数组</strong>，不是字符串，要逐个判断 <code>block.type</code>。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-typescript">import Anthropic from &quot;@anthropic-ai/sdk&quot;;
+
+const client = new Anthropic();
+const buggyCode = `function add(a, b) {
+  return a - b;
+}`;
+
+const response = await client.messages.create({
+  model: &quot;claude-sonnet-5&quot;,
+  max_tokens: 2048,
+  system: &quot;You are a terse senior code reviewer. Give feedback in one paragraph.&quot;,
+  messages: [{ role: &quot;user&quot;, content: `Review this code:\n${buggyCode}` }],
+});
+
+for (const block of response.content) {
+  if (block.type === &quot;text&quot;) console.log(block.text);
+}</code></pre>
+<p>运行：<code>node --env-file=.env.local review.mts</code>（Node.js 24+）</p>
+<p><strong>练习</strong>：把 <code>buggyCode</code> 换成你项目里约 10 行的真实函数，<code>system</code> 改成&quot;只输出一段话，指出问题并给修改后的代码&quot;，运行验证解析。</p>
+<p><strong>坑</strong>：把 key 硬编码进源码——这正是 key 泄漏到 GitHub 的常见原因。另外首次调用前忘记充值会直接失败。</p>
+<h2 id="s5">第 3 讲 · 选对模型（5 min）</h2>
+<p><strong>一句话</strong>：原则是&quot;用你能接受的输出里<strong>成本最低</strong>的模型&quot;，而不是默认上最聪明的那个。</p>
+<p><strong>要点</strong></p>
+<ul><li>四档：<ul><li><strong>Fable</strong> —— 高于 Opus，最难任务，更贵</li><li><strong>Opus</strong> —— 核心家族最强，最慢最贵，适合深度推理、复杂分析、多步编码、细腻写作</li><li><strong>Sonnet</strong> —— 平衡，多数生产工作</li><li><strong>Haiku</strong> —— 最快最便宜，分类、抽取、路由等高量低复杂度任务</li></ul></li><li>写生产代码前先做简单 <strong>evaluation</strong>：从真实 workload 取 20–30 个代表性样本，定义&quot;好输出&quot;并打分。</li><li>顺序是<strong>从 Haiku 往上</strong>：够用就收工，不够升 Sonnet，只有任务确实需要才用 Opus。</li><li>同一个 loop 只换 <code>model</code> 字段即可横向比延迟和 token；<code>response.usage</code> 回传 <code>input_tokens</code> 与 <code>output_tokens</code>。</li><li>生产里按任务路由：文件分类走 Haiku、客户更新走 Sonnet、只有 RFP 回复才上 Opus。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-typescript">for (const model of [&quot;claude-opus-5-5&quot;, &quot;claude-sonnet-5-5&quot;, &quot;claude-haiku-5-5&quot;]) {
+  const start = Date.now();
+  const response = await client.messages.create({
+    model,
+    max_tokens: 1024,
+    messages: [{ role: &quot;user&quot;, content: &quot;Define prompt caching in two sentences.&quot; }],
+  });
+  const { input_tokens, output_tokens } = response.usage;
+  console.log(`[${model}] ${Date.now() - start}ms in=${input_tokens} out=${output_tokens}`);
+}</code></pre>
+<p><strong>练习</strong>：用你手头 5 条真实输入跑这个对比脚本，记录三档的毫秒数与 token，写下你选哪档及理由。</p>
+<p><strong>坑</strong>：示例里的 model ID 是快照，运行前去 models overview 换成当天的 ID；另外新模型默认开 thinking，<strong>thinking token 也计入 <code>max_tokens</code></strong>，所以要设得够高。</p>
+<h2 id="s6">第 4 讲 · agent loop 详解（7 min）</h2>
+<p><strong>一句话</strong>：agent 就是让 Claude 在循环里干活——带 tools 发消息、跑它请求的工具、把结果回传，直到 <code>stop_reason</code> 不再是 <code>tool_use</code>。</p>
+<p><strong>要点</strong></p>
+<ul><li>五步：带 tools 发消息 → Claude 返回最终答案或工具请求 → 你执行工具 → 结果回传 → <code>stop_reason == &quot;tool_use&quot;</code> 就继续。</li><li><code>end_turn</code> 表示说完了；<strong>其他任何 stop reason（<code>max_tokens</code>、refusal 等）同样结束循环</strong>。</li><li>工具在 <code>tools</code> 数组里声明为 name + description + <code>input_schema</code>（JSON Schema）。</li><li>回填顺序：先把 assistant 的 <code>response.content</code> 追加进 messages，再以 user 消息发 <code>{&quot;type&quot;: &quot;tool_result&quot;, &quot;tool_use_id&quot;: block.id, &quot;content&quot;: result}</code>。</li><li><strong>你拥有 loop 和 tools，Claude 拥有推理。</strong></li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-python">while True:
+    response = client.messages.create(
+        model=&quot;claude-sonnet-5&quot;, max_tokens=1024, tools=tools, messages=messages,
+    )
+
+    if response.stop_reason == &quot;end_turn&quot;:
+        for block in response.content:
+            if block.type == &quot;text&quot;:
+                print(block.text)
+        break
+
+    elif response.stop_reason == &quot;tool_use&quot;:
+        tool_results = []
+        for block in response.content:
+            if block.type == &quot;tool_use&quot;:
+                result = run_tool(block.name, block.input)
+                tool_results.append(
+                    {&quot;type&quot;: &quot;tool_result&quot;, &quot;tool_use_id&quot;: block.id, &quot;content&quot;: result}
+                )
+        messages.append({&quot;role&quot;: &quot;assistant&quot;, &quot;content&quot;: response.content})
+        messages.append({&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: tool_results})
+
+    else:
+        print(f&quot;Stopped early: {response.stop_reason}&quot;)
+        break</code></pre>
+<p><strong>练习</strong>：把 <code>get_weather</code> 换成读本地 <code>notes.json</code> 的 <code>search_notes(query)</code>，问&quot;我上次记的部署步骤是什么&quot;，观察它先 <code>tool_use</code> 再 <code>end_turn</code> 的两轮。</p>
+<p><strong>坑</strong>：漏掉最后的 <code>else</code> 分支。回复在 <code>max_tokens</code> 被截断时 messages 没有任何变化，循环会把同一请求再发一遍，<strong>每次都付费</strong>。</p>
+<h2 id="s7">第 5 讲 · 什么是 tool use（8 min）</h2>
+<p><strong>一句话</strong>：tool 是你定义并暴露给 Claude 的函数——Claude 决定何时调用，真正执行的是你的代码。</p>
+<p><strong>要点</strong></p>
+<ul><li>三步流：Claude 请求调用 → 你的代码执行 → 结果回到 Claude 继续。</li><li>工具是 JSON schema，三部分：<code>name</code>、<code>description</code>、<code>input_schema</code>，通过请求体的 <code>tools</code> 数组传入。</li><li><strong>description 是 Claude 判断该不该调用的唯一依据</strong>——写含糊就会出现误用或压根不调用，页面称这是 agent 失手的头号原因。</li><li>第一轮常返回 <code>stop_reason: &quot;tool_use&quot;</code>，内含 <code>tool_use</code> block；把带 <code>tool_use_id</code> 的 <code>tool_result</code> 回传后继续。</li><li>多工具按 name 用 switch 分发；加工具就是数组加一项、switch 加一个 case。</li><li>SDK 的 <strong>tool runner</strong>（beta）替你跑完整个循环；TS 用 <code>betaZodTool()</code> + Zod schema（需 Zod 3.25.0+），免手写 JSON schema 并自动校验输入。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;lookup_building_code&quot;,
+  &quot;description&quot;: &quot;Look up a specific building code section by its identifier. Returns the full text of that code section.&quot;,
+  &quot;input_schema&quot;: {
+    &quot;type&quot;: &quot;object&quot;,
+    &quot;properties&quot;: {
+      &quot;section&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;description&quot;: &quot;The building code section to look up&quot;
+      }
+    },
+    &quot;required&quot;: [&quot;section&quot;]
+  }
+}</code></pre>
+<p><strong>练习</strong>：给装包例子加第三个工具 <code>get_traffic</code>（返回一个字符串），只改 <code>tools</code> 数组和 <code>switch</code>，然后追问&quot;那路上堵吗&quot;，验证它在合适时机调用。</p>
+<p><strong>坑</strong>：description 写得太笼统——Claude 读不出该用哪个工具，于是不调或调错。</p>
+<h2 id="s8">第 6 讲 · 什么是 thinking（5 min）</h2>
+<p><strong>一句话</strong>：extended thinking 让 Claude 先推理再作答；Opus 5 上它是默认开启的 adaptive 模式，用 effort 调深度。</p>
+<p><strong>要点</strong></p>
+<ul><li>不开思考时，多步问题会被&quot;自信地答错&quot;。</li><li>Opus 5 的 thinking 是 <strong>adaptive</strong>、默认开启，不需要选 token budget，由 Claude 动态决定想多少。</li><li>想看到推理内容，要在 <code>thinking</code> 里加 <code>&quot;display&quot;: &quot;summarized&quot;</code>，否则思考文本隐藏。</li><li>用 <strong>effort</strong> 控制深度：<code>low</code> / <code>medium</code> / <code>high</code>（默认）/ <code>xhigh</code> / <code>max</code>。</li><li>适合数学、多步逻辑、调试、权衡比较；不适合简单分类、抽取、样板文本，那里只增加延迟和成本。</li><li>agent loop 中思考可能出现在 tool call 之前、之后或两处都有；<strong>回传 assistant 消息时要原样带上 thinking blocks</strong>。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-python">response = client.messages.create(
+    model=&quot;claude-opus-5&quot;,
+    max_tokens=16000,
+    thinking={&quot;type&quot;: &quot;adaptive&quot;, &quot;display&quot;: &quot;summarized&quot;},
+    output_config={&quot;effort&quot;: &quot;high&quot;},  # low | medium | high | xhigh | max
+    tools=[weather_tool],
+    messages=messages,
+)</code></pre>
+<p><strong>练习</strong>：把 <code>output_config</code> 依次改成 <code>low</code> 和 <code>max</code>，对同一个&quot;从旧金山出发、两个停靠点、权衡天气与车程&quot;的请求各跑一次，记录延迟与 thinking 摘要长度差异。</p>
+<p><strong>坑</strong>：<code>effort</code> 必须放进 <strong><code>output_config</code></strong> 里，不能和 <code>thinking</code> 块平级。</p>
+<h2 id="s9">第 7 讲 · 内置工具（6 min）</h2>
+<p><strong>一句话</strong>：server tools 由 Anthropic 托管执行，你只在 <code>tools</code> 数组里声明，结果在同一次 response 里返回，不需要 agent loop。</p>
+<p><strong>要点</strong></p>
+<ul><li>三大 server tools：<strong>Web search</strong>（联网搜索、带引用）、<strong>Code execution</strong>（沙箱里写并跑 Python）、<strong>Web fetch</strong>（抓 URL 全文）。</li><li>因为没有 loop，你<strong>不用</strong>判断 <code>stop_reason</code>，也<strong>不用</strong>回填 tool result——服务端已执行完。</li><li>响应里会出现新 block 类型：<code>server_tool_use</code>、<code>bash_code_execution_tool_result</code>，以及普通 <code>text</code>。</li><li>另一类是 <strong>client tools</strong>，跑在你的代码里：<strong>Memory</strong>（跨会话读写记忆）与 <strong>Bash</strong>（持久 shell），schema 内建不用自己写。</li><li>生产上这是把原本几周的功能压到最短路径，例如用 web search 做事实核查 endpoint。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-python">tools=[{&quot;type&quot;: &quot;web_search_20260209&quot;, &quot;name&quot;: &quot;web_search&quot;}]
+tools=[{&quot;type&quot;: &quot;code_execution_20260120&quot;, &quot;name&quot;: &quot;code_execution&quot;}]</code></pre>
+<p><strong>练习</strong>：用 <code>code_execution</code> 计算 <code>[1..10]</code> 的均值与标准差，只打印 <code>server_tool_use</code> 和 <code>bash_code_execution_tool_result</code> 两类 block，确认没有手写循环。</p>
+<p><strong>坑</strong>：<strong>&quot;在互联网上被验证过&quot;不等于&quot;是真的&quot;</strong>。检索结果仍要人工复核。</p>
+<h2 id="s10">第 8 讲 · Skills（6 min）</h2>
+<p><strong>一句话</strong>：把&quot;你希望怎么做事&quot;的流程（<code>SKILL.md</code> 加脚本资源）打包上传一次，再用 <code>container.skills</code> 挂到任意请求上。</p>
+<p><strong>要点</strong></p>
+<ul><li>核心是 <code>SKILL.md</code>，含 YAML 头部的 <code>name</code> 与 <code>description</code>。</li><li><strong>Tools vs Skills</strong>：tools 管 Claude <strong>能做什么</strong>（连数据、执行动作），Skills 管<strong>你要它怎么做</strong>（流程手册）。</li><li>渐进加载：启动只加载 name + description，判断相关后才把完整 Skill 读进 context，所以挂很多也不占满。</li><li><code>client.skills.create(...)</code> 上传一次，之后用返回的 ID 引用；<code>container.skills</code> 是<strong>列表</strong>，可叠加。</li><li>每个挂 Skill 的请求都必须同时开 <strong>code execution</strong>，因为 Skill 在该工具的 container 内运行。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-markdown">---
+name: status-report-skill
+description: Turns an activity log into a daily status report. Use it when asked for a status report.
+---
+
+Reply with three sections: Done, Blockers, and a two-sentence Summary. List each log entry with its time. Keep the tone short and factual.</code></pre>
+<pre><code class="language-python">container={
+    &quot;skills&quot;: [
+        {&quot;type&quot;: &quot;custom&quot;, &quot;skill_id&quot;: skill.id, &quot;version&quot;: &quot;latest&quot;}
+    ]
+},
+tools=[{&quot;type&quot;: &quot;code_execution_20250825&quot;, &quot;name&quot;: &quot;code_execution&quot;}],</code></pre>
+<p><strong>练习</strong>：建 <code>status-report-skill</code> 文件夹写入上面的 <code>SKILL.md</code>，上传拿 ID，用页面里的 activity log 生成三段式日报，检查输出是否严格遵循 Done/Blockers/Summary。</p>
+<p><strong>坑</strong>：请求里漏掉 <code>code_execution</code>，Skill 直接失效。</p>
+<h2 id="s11">第 9 讲 · MCP（6 min）</h2>
+<p><strong>一句话</strong>：MCP 把第三方集成的维护责任交给服务提供方，你只声明连接和可用工具集。</p>
+<p><strong>要点</strong></p>
+<ul><li>存在理由是<strong>维护成本</strong>：自写 Asana / Google Calendar / Slack 三个 custom tool 还能做，但对方 API 一改你就得跟着改；用 MCP 后对方更新自己的 server，你不动。</li><li>三者分工：<strong>tools 管自家系统</strong>、<strong>skills 管流程</strong>、<strong>MCP 管别人家的系统</strong>。</li><li>两个部件配合：<code>mcp_servers</code> 声明连接（type、url、name、可选 <code>authorization_token</code>），<code>tools</code> 里的 <code>mcp_toolset</code> 授予可用范围。</li><li>不给写权限：<code>default_config: {&quot;enabled&quot;: False}</code> 全关，再在 <code>configs</code> 里逐个开。</li><li>MCP connector 处于 beta，请求要带 beta header。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-python">mcp_servers=[
+    {
+        &quot;type&quot;: &quot;url&quot;,
+        &quot;url&quot;: &quot;https://mcp.linear.app/mcp&quot;,
+        &quot;name&quot;: &quot;linear&quot;,
+        &quot;authorization_token&quot;: os.environ[&quot;LINEAR_MCP_TOKEN&quot;],
+    }
+],
+tools=[
+    {
+        &quot;type&quot;: &quot;mcp_toolset&quot;,
+        &quot;mcp_server_name&quot;: &quot;linear&quot;,
+        &quot;default_config&quot;: {&quot;enabled&quot;: False},
+        &quot;configs&quot;: {
+            &quot;list_issues&quot;: {&quot;enabled&quot;: True},
+            &quot;get_issue&quot;: {&quot;enabled&quot;: True},
+        },
+    }
+],
+betas=[&quot;mcp-client-2025-11-20&quot;],</code></pre>
+<p><strong>练习</strong>：在 Linear 建一个<strong>只给 Read</strong> 的 personal API key 写进 <code>.env.local</code>，先问&quot;What tools do you have available?&quot;，再加 <code>default_config</code> 只留 <code>list_issues</code>、<code>get_issue</code> 重跑对比。</p>
+<p><strong>坑</strong>：Claude 可能显示带前缀的工具名（如 <code>linear_list_issues</code>），但 <code>configs</code> 里<strong>不要</strong>带前缀——API 会静默忽略未知名称，结果该工具实际没启用。</p>
+<h2 id="s12">第 10 讲 · 上下文管理（6 min）</h2>
+<p><strong>一句话</strong>：目标不是把一切都塞进去，而是把<strong>对的东西</strong>塞进去。</p>
+<p><strong>要点</strong></p>
+<ul><li>context 含五部分：system prompt、message history、tool definitions 与 results、attached files 与 skills、thinking blocks。它既是每次调用的输入也是成本，窗口一满请求直接失败。</li><li>四种手段，对应三种失效模式（成本、窗口大小、无状态）：<ul><li><strong>Just-in-time context</strong> —— 不预加载，需要时让 agent 用工具去取。四种里只有它是纯设计模式，API 层面无特殊支持。</li><li><strong>Server-side compaction</strong> —— 请求里加 <code>context_management</code>，<code>edits</code> 中声明 <code>{&quot;type&quot;: &quot;compact_20260112&quot;}</code>，越阈值时自动把旧轮次压成摘要。</li><li><strong>Prompt caching</strong> —— 把稳定的部分（system prompt、tool definitions、长文档）标记出来跨调用复用，成本降到零头。</li><li><strong>Memory tool</strong> —— 跨 session 存偏好与笔记；Claude 通过 tool calls 读写 memory 目录，存储后端由你实现。</li></ul></li><li>生产通常四层叠加，按当前真正出问题的那一种选。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-python">response = client.beta.messages.create(
+    betas=[&quot;compact-2026-01-12&quot;],
+    model=&quot;claude-opus-5&quot;,
+    max_tokens=16000,
+    context_management={
+        &quot;edits&quot;: [
+            {&quot;type&quot;: &quot;compact_20260112&quot;}
+        ]
+    },
+    messages=messages,
+)</code></pre>
+<p><strong>练习</strong>：对一段够长的多轮对话跑上面的 compaction；先把 <code>max_tokens</code> 降到 500 触发截断，再加回 16000 对比两次摘要的完整度。</p>
+<p><strong>坑</strong>：<code>max_tokens</code> 同时限制摘要和回复。设得太小，摘要会<strong>中途停下且不报错</strong>，而这份半截摘要照样替换掉旧轮次——被略过的内容永久丢失。</p>
+<h2 id="s13">第 11 讲 · 什么是 managed agents（7 min）</h2>
+<p><strong>一句话</strong>：把 agent loop 托管到 Anthropic 基础设施上——你定义 agent、配好 environment，再从自己的应用发 session。</p>
+<p><strong>要点</strong></p>
+<ul><li>底层仍是那个 loop（推理 → 调工具 → 读结果 → 重复），区别在于跑在隔离容器里，带完整文件系统、bash 执行和 web search。</li><li>四件套：<strong>Agents</strong>（工具/persona/能力定义）、<strong>Sessions</strong>（一次运行）、<strong>Environments</strong>（装好依赖、带网络管控的沙箱）、<strong>Events</strong>（实时回传的工具调用流）。</li><li>典型形态：<ul><li>Kanban 修性能：票拖进&quot;进行中&quot;就建 session，<strong>rubric</strong> 定义&quot;完成&quot;（Lighthouse &gt; 90、无 render-blocking、图片全 lazy load），独立 <strong>grader</strong> 在自己窗口里打分，Claude 读反馈再修。</li><li>SaaS 定价研究：搜网页比价、沙箱里跑 Python 成本分析、用 Excel skill 出报表、经 <strong>MCP servers</strong> 发 Slack 并建 Asana 任务；开工前读 <strong>memory store</strong>、收工写回。</li><li>事故响应：<strong>coordinator</strong> 分派三个 specialist，各自独立窗口、共享同一文件系统，最后汇总；发出前 <strong>permission policy</strong> 拦下等人工审批。</li></ul></li><li>其余积木：<strong>Outcomes</strong>（rubric + grader）、<strong>Multi-agent coordination</strong>。</li></ul>
+<p><strong>命令 / 代码</strong>：无</p>
+<p><strong>练习</strong>：挑一个你手上重复性最高的任务，写下 agent 定义（要哪些工具）、environment 需求（装什么包、放行哪些域名）、三条可判定的 rubric，一页纸写完。</p>
+<p><strong>坑</strong>：并行不是免费的——第二条票拖进来会起<strong>两个 session、两个容器</strong>才真并行；涉及敏感动作时 permission policy 会在动作发出前拦下等人审批，别把它设计成无人值守的最后一环。</p>
+<h2 id="s14">第 12 讲 · 搭建你的第一个 managed agent（8 min）</h2>
+<p><strong>一句话</strong>：顺序固定为 agent → environment → session → 收发 events；你不再写 while 循环，而是发事件、读事件。</p>
+<p><strong>要点</strong></p>
+<ul><li>四个原语按序：<strong>Agent</strong>（model、system prompt、toolset，可复用）、<strong>Environment</strong>（cloud / self-hosted、网络配置）、<strong>Session</strong>（一次运行）、<strong>Events</strong>（消息进出）。</li><li>工具直接用 <strong>agent toolset</strong>——Anthropic 打包好的文件、bash、web 工具，本任务够用。</li><li>environment 用 <code>limited</code> 网络：只能到 <code>allowed_hosts</code> 里列的域名；不需要网络就一个都不列，只有必须访问无法预列的站点才用 <code>unrestricted</code>。</li><li>managed agents 对每个 API 账号<strong>默认开启</strong>，无需申请权限。</li><li>关注三种事件：<code>agent.message</code>、<code>agent.tool_use</code>、<code>session.status_idle</code>；生产代码要读 <code>event.stop_reason.type</code>：<code>end_turn</code> 表示本轮结束，<code>requires_action</code> 表示有 tool call 等你答复。</li><li>断线恢复：事件历史存在服务端，重开 stream、list 历史补齐，并跳过 list 里已返回过的实时事件。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-python">agent = client.beta.agents.create(
+    name=&quot;Line Counter&quot;,
+    model=&quot;claude-opus-5&quot;,
+    system=&quot;You are a helpful agent that completes small file tasks.&quot;,
+    tools=[
+        {&quot;type&quot;: &quot;agent_toolset_20260401&quot;, &quot;default_config&quot;: {&quot;enabled&quot;: True}}
+    ],
+)
+environment = client.beta.environments.create(
+    name=&quot;line-counter-env&quot;,
+    config={&quot;type&quot;: &quot;cloud&quot;, &quot;networking&quot;: {&quot;type&quot;: &quot;limited&quot;}},
+)
+session = client.beta.sessions.create(
+    agent=agent.id, environment_id=environment.id, title=&quot;Count lines demo&quot;,
+)
+with client.beta.sessions.events.stream(session_id=session.id) as stream:
+    client.beta.sessions.events.send(          # 先开流，再发 kickoff
+        session_id=session.id,
+        events=[{&quot;type&quot;: &quot;user.message&quot;,
+                 &quot;content&quot;: [{&quot;type&quot;: &quot;text&quot;, &quot;text&quot;: &quot;Create a file in the temp directory, count its lines, and report back.&quot;}]}],
+    )
+    for event in stream:                        # agent.message / agent.tool_use / session.status_idle
+        ...</code></pre>
+<p><strong>练习</strong>：跑通这个最小 demo，把 kickoff 改成&quot;在 temp 目录建三个文件并报告总行数&quot;，观察 <code>agent.tool_use</code> 的先后顺序和最后的 idle。</p>
+<p><strong>坑</strong>：<strong>必须先开 event stream 再发 kickoff</strong>——stream 只投递打开之后发生的事件，顺序反了开头的事件收不到。另外参数名是 <code>events</code>（复数）。</p>
+<h2 id="s15">第 13 讲 · 用 Claude Code 构建（5 min）</h2>
+<p><strong>一句话</strong>：与其手写调用 API 的代码，不如先打好 stub，交给 Claude Code 填实现、跑脚本、就地改错。</p>
+<p><strong>要点</strong></p>
+<ul><li>示例项目是一个取天气的 TypeScript 文件，含两个 stub：<code>getWeather</code>（城市 → 温度与状况）、<code>run</code>（用 <strong>tool runner</strong> 和 Claude TS SDK）。</li><li><strong>tool runner</strong> 是替你处理 tool calling 和 agent loop 的那一层。</li><li>Claude Code 内置 <strong>Claude API</strong> skill：可 <code>/claude-api</code> 直接调，也会在检测到你在用 TypeScript SDK 时自动调。</li><li>好 prompt 干三件事：点名要改的<strong>文件</strong>、点名要用的 <strong>pattern</strong>、点名期望的<strong>终态</strong>。</li><li>输出形状要记住：<strong>定义 tool → 交给 runner → 返回结果</strong>。</li></ul>
+<p><strong>命令 / 代码</strong>：无</p>
+<p><strong>练习</strong>：建 <code>weather.ts</code>，只写类型和 <code>getWeather</code> / <code>run</code> 两个空 stub，然后用一句话同时点名文件、tool runner、终态（脚本能打印某城市温度）交给 Claude Code，最后只审 diff。</p>
+<p><strong>坑</strong>：Claude API skill 的自动加载依赖&quot;检测到你在用 TypeScript SDK&quot;这个条件；条件不成立就得自己 <code>/claude-api</code> 显式叫出来。</p>
+<h2 id="s16">模块小结</h2>
+<p><strong>自测</strong></p>
+<ol><li>agent loop 里，为什么 <code>max_tokens</code> 也算一种结束条件？漏处理会发生什么？</li><li>什么信号说明该把 <code>max_tokens</code> 调大，而不是把模型换成 Opus？</li><li>四种上下文管理手段，各自对付哪一种失效模式？</li></ol>
+<p><strong>综合练习（约 60 分钟）</strong></p>
+<ol><li>手写一个 agent，带两个自定义工具（一个查数据、一个动手做事）</li><li>给它做一个 10 条用例的小 eval，记录通过率</li><li>故意喂坏参数、超长输入、不存在的工具名，各看一次它怎么崩、你怎么加固</li></ol>
+<p>做完这一条，你就跨过了&quot;会调 API&quot;和&quot;会做 agent&quot;之间那道坎。</p>
+<hr>
+<p><strong>下一站</strong>：<a href="course-03.html">模块三 · Introduction to Model Context Protocol</a> —— 让 agent 接上外部世界。</p>
+      <footer class="pagefoot">
+        <span>生成于 2026-12-10</span>
+        <span>纯静态站点 · 无后端 · 无追踪</span>
+        <a href="index.html">← 回到首页</a>
+      </footer>
+    </article>
+  </main>
+</div>
+<script src="assets/app.js"></script>
+</body>
+</html>

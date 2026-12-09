@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>从零到能开发自己的 Agent · 中文讲义 · 学习与部署</title>
+<meta name="description" content="三门官方课 35 讲的中文讲义：Claude Code 101、Claude Platform 101、MCP，逐讲含代码与练习。">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="dot"></span><span class="name">学习与部署</span></a>
+  <nav class="topnav">
+    <a href="index.html">首页</a>
+    <a href="learning-path.html">学习路线</a>
+    <a href="deployment.html">部署方案</a>
+    <a href="course-00.html" aria-current="page">课程</a>
+  </nav>
+</header>
+<div class="shell">
+  <aside class="toc">
+    <p class="toc-title">本页目录</p>
+    <ul><li><a href="#s1">这份讲义解决什么问题</a></li><li><a href="#s2">三个模块</a></li><li><a href="#s3">每一讲的固定结构</a></li><li><a href="#s4">先修条件</a></li><li><a href="#s5">建议节奏</a></li><li><a href="#s6">学完你应该能做到</a></li><li><a href="#s7">出处与版权</a></li></ul>
+  </aside>
+  <main>
+    <article>
+      <blockquote><p>这份讲义把 Claude Academy 三门核心课程的 <strong>35 讲正文</strong>抓取下来，逐讲译写、重新组织，配上手把手的代码与练习。它不是课程目录，而是可以直接照着读、照着敲的学习材料。每讲末尾给出原文链接，想听原声可以回去看。</p></blockquote>
+<h2 id="s1">这份讲义解决什么问题</h2>
+<p>网上关于 AI 编程的资料，九成卡在两头：要么是&quot;什么是大模型&quot;的科普，要么是&quot;十分钟做个 agent&quot;的玩具 demo。中间那段——<strong>怎么把 agent 真正跑起来、跑稳、跑便宜</strong>——通常要靠自己踩坑补。</p>
+<p>这三门课正好补这一段的空白，但它们分散在英文站点里，一讲一页，边看边切窗口很累。整理成讲义后，你可以：</p>
+<ul><li>离线通读，按顺序一次看完一个模块</li><li>每讲照着敲一遍代码，做完 15 分钟的小练习</li><li>用每讲的「坑」当检查清单，避免重复别人的错误</li></ul>
+<h2 id="s2">三个模块</h2>
+<div class="table-scroll"><table><thead><tr><th>模块</th><th>内容</th><th>讲数</th><th>原课总时长</th><th>讲义文件</th></tr></thead><tbody><tr><td>一</td><td><strong>Claude Code 101</strong>：把一个成熟 agent 用熟</td><td>12</td><td>1.5 h</td><td><a href="course-01.html">01-claude-code-101.md</a></td></tr><tr><td>二</td><td><strong>Claude Platform 101</strong>：从 API 到 agent loop</td><td>13</td><td>1.5 h</td><td><a href="course-02.html">02-claude-platform-101.md</a></td></tr><tr><td>三</td><td><strong>Introduction to Model Context Protocol</strong>：给 agent 接外部世界</td><td>10</td><td>1 h</td><td><a href="course-03.html">03-mcp.md</a></td></tr></tbody></table></div>
+<p>合计 <strong>35 讲</strong>，标称观看时长约 4 小时。全部讲次均已抓到正文，无缺页。</p>
+<p><strong>顺序不要改</strong>。模块一是&quot;当用户&quot;，模块二是&quot;造轮子&quot;，模块三是&quot;接管线&quot;。先有使用直觉，再写循环，最后接外部系统，每一步都在给下一步铺路。</p>
+<h2 id="s3">每一讲的固定结构</h2>
+<p>每讲都按同一套骨架写，方便你快速取舍：</p>
+<ul><li><strong>一句话</strong> —— 这讲到底在说什么</li><li><strong>要点</strong> —— 3–6 条可操作的结论</li><li><strong>命令 / 代码</strong> —— 原文里能跑的最小片段，可直接抄</li><li><strong>练习</strong> —— 15 分钟内能做完，做完才算读过</li><li><strong>坑</strong> —— 原文明确提到的失败模式，提前避开</li></ul>
+<h2 id="s4">先修条件</h2>
+<ul><li>Python 3.10+（模块二的代码都是 Python，少数示例用 TypeScript）</li><li>一个 Anthropic API key，<code>platform.claude.com</code> 上有少量额度即可（模块二会真实调用）</li><li>熟悉终端和 Git（模块一假设你能在自己的仓库里操作）</li></ul>
+<blockquote><p>没有 Claude 账号也能读，但模块二的代码跑不起来。想省钱的话，模块一、模块三中至少模块三的 MCP 部分可以换别的模型跑通，只需改 SDK 调用。</p></blockquote>
+<h2 id="s5">建议节奏</h2>
+<div class="table-scroll"><table><thead><tr><th>节奏</th><th>安排</th></tr></thead><tbody><tr><td><strong>3 天冲刺</strong></td><td>每天一个模块，只读要点 + 敲代码，跳过练习</td></tr><tr><td><strong>2 周标准</strong></td><td>每天 2 讲，读 + 练习，约 1 小时</td></tr><tr><td><strong>4 周扎实</strong></td><td>每周一个模块 + 留一周做自己的小项目</td></tr></tbody></table></div>
+<p>每讲正文约 300–500 字，加上动手，单个模块的净投入在 <strong>2.5–3 小时</strong>（原课标称 1–1.5 小时是纯观看时间，不含动手）。</p>
+<h2 id="s6">学完你应该能做到</h2>
+<ul class="task-list"><li>说清 agent loop 的每一轮发生了什么，<code>stop_reason</code> 的每种取值该怎么处理</li><li>从零手写一个带自定义工具的 agent，不依赖任何框架</li><li>给 agent 写一个 MCP server，让它能读你的文件或调你的内部 API</li><li>用 CLAUDE.md / skills / subagents / hooks 把 Claude Code 调成适合自己工作流的样子</li><li>判断一个任务该用 workflow 还是 agent，以及什么时候两者都不该用</li></ul>
+<h2 id="s7">出处与版权</h2>
+<p>内容整理自 Anthropic 的 <a href="https://academy.claude.com/courses">Claude Academy</a> 公开课程：</p>
+<ul><li><a href="https://academy.claude.com/courses/claude-code-101">Claude Code 101</a></li><li><a href="https://academy.claude.com/courses/claude-platform-101">Claude Platform 101</a></li><li><a href="https://academy.claude.com/courses/introduction-to-model-context-protocol">Introduction to Model Context Protocol</a></li></ul>
+<p>讲义是<strong>译写与重组</strong>，不是逐字翻译：保留原课的技术结论、代码与命令，压缩了叙述性铺垫。每讲末尾附原文链接；课程本身的版权归 Anthropic 所有，商用或再分发请先看原站条款。</p>
+      <footer class="pagefoot">
+        <span>生成于 2026-12-10</span>
+        <span>纯静态站点 · 无后端 · 无追踪</span>
+        <a href="index.html">← 回到首页</a>
+      </footer>
+    </article>
+  </main>
+</div>
+<script src="assets/app.js"></script>
+</body>
+</html>

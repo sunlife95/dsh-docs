@@ -16,7 +16,7 @@ WORKSPACE = ROOT.parent
 OUT = ROOT / "docs"
 
 SITE_NAME = "学习与部署"
-TODAY = "2026-12-09"
+TODAY = "2026-12-10"
 
 PAGES = [
     {
@@ -35,7 +35,61 @@ PAGES = [
         "card_desc": "本机、隧道、Codespaces 三种形态的取舍，附带反向代理的硬性要求与安全清单。",
         "card_meta": "3 套方案 · 验收步骤 · 安全边界",
     },
+    {
+        "slug": "course-00",
+        "source": WORKSPACE / "course" / "00-总纲.md",
+        "tag": "课程 · 总纲",
+        "card_title": "从零到能开发自己的 Agent · 讲义",
+        "card_desc": "三门官方课 35 讲的中文讲义：Claude Code 101、Claude Platform 101、MCP，逐讲含代码与练习。",
+        "card_meta": "35 讲 · 含完整代码",
+    },
+    {
+        "slug": "course-01",
+        "source": WORKSPACE / "course" / "01-claude-code-101.md",
+        "tag": "课程 · 模块一",
+        "card_title": "Claude Code 101",
+        "card_desc": "12 讲：把一个成熟 agent 用熟，建立循环、上下文与权限的直觉。",
+        "card_meta": "12 讲 · 约 1.5 小时",
+        "card": False,
+    },
+    {
+        "slug": "course-02",
+        "source": WORKSPACE / "course" / "02-claude-platform-101.md",
+        "tag": "课程 · 模块二",
+        "card_title": "Claude Platform 101",
+        "card_desc": "13 讲：从一次 API 调用到手写 agent loop、工具、思考、上下文管理。",
+        "card_meta": "13 讲 · 含可运行代码",
+        "card": False,
+    },
+    {
+        "slug": "course-03",
+        "source": WORKSPACE / "course" / "03-mcp.md",
+        "tag": "课程 · 模块三",
+        "card_title": "Introduction to Model Context Protocol",
+        "card_desc": "10 讲：用 Python SDK 从零写 MCP server 与 client，掌握三个原语。",
+        "card_meta": "10 讲 · 含 server/client 实现",
+        "card": False,
+    },
 ]
+
+# Markdown 里的相对链接指向 .md，发布后要落到对应的 .html
+SLUG_MAP = {Path(page["source"]).name: f"{page['slug']}.html" for page in PAGES}
+
+NAV = [
+    ("index.html", "首页", "index"),
+    ("learning-path.html", "学习路线", "learning-path"),
+    ("deployment.html", "部署方案", "deployment"),
+    ("course-00.html", "课程", "course-00"),
+]
+
+
+def nav_html(slug: str) -> str:
+    items = []
+    for href, label, key in NAV:
+        current = slug == key or (key == "course-00" and str(slug).startswith("course"))
+        mark = ' aria-current="page"' if current else ""
+        items.append(f'<a href="{href}"{mark}>{label}</a>')
+    return "\n    ".join(items)
 
 
 # ---------------------------------------------------------------- inline ----
@@ -53,6 +107,9 @@ def inline(text: str) -> str:
 
     def link(m: re.Match[str]) -> str:
         label, href = m.group(1), m.group(2)
+        name = href.split("#")[0].rsplit("/", 1)[-1]
+        if name.endswith(".md") and name in SLUG_MAP:
+            return f'<a href="{SLUG_MAP[name]}">{label}</a>'
         external = re.match(r"^(https?://|#|\.{0,2}/)", href) and "\\" not in href
         if external:
             return f'<a href="{href}">{label}</a>'
@@ -316,9 +373,7 @@ PAGE_TMPL = """<!doctype html>
 <header class="topbar">
   <a class="brand" href="index.html"><span class="dot"></span><span class="name">{site}</span></a>
   <nav class="topnav">
-    <a href="index.html"{home_cur}>首页</a>
-    <a href="learning-path.html"{learn_cur}>学习路线</a>
-    <a href="deployment.html"{deploy_cur}>部署方案</a>
+    {nav}
   </nav>
 </header>
 <div class="shell">
@@ -348,7 +403,7 @@ INDEX_TMPL = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{site}</title>
-<meta name="description" content="AI 学习路线与 DSH 部署方案，两份可以随时查阅的静态文档。">
+<meta name="description" content="AI 学习路线、DSH 部署方案与 35 讲中文讲义，可随时查阅的静态文档。">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
@@ -357,15 +412,13 @@ INDEX_TMPL = """<!doctype html>
 <header class="topbar">
   <a class="brand" href="index.html"><span class="dot"></span><span class="name">{site}</span></a>
   <nav class="topnav">
-    <a href="index.html" aria-current="page">首页</a>
-    <a href="learning-path.html">学习路线</a>
-    <a href="deployment.html">部署方案</a>
+    {nav}
   </nav>
 </header>
 <section class="hero">
   <span class="kicker">Static docs</span>
   <h1>从学 AI 到把 AI 跑起来</h1>
-  <p class="lede">两件事：一条从零走到能开发 agent 的学习路径，一套把本地 GUI 安全发布出去的可选方案。都是静态页面，手机、平板、别人的电脑，打开链接就能看。</p>
+  <p class="lede">三份东西：一条从零走到能开发 agent 的学习路线，一套把本地 GUI 安全发布出去的方案，以及三门官方课 35 讲的中文讲义。全是静态页面，手机、平板、别人的电脑，打开链接就能看。</p>
 </section>
 <div class="cards">
 {cards}
@@ -407,16 +460,15 @@ def main() -> None:
             toc=render_toc(toc),
             body=body,
             today=TODAY,
-            home_cur="",
-            learn_cur=' aria-current="page"' if page["slug"] == "learning-path" else "",
-            deploy_cur=' aria-current="page"' if page["slug"] == "deployment" else "",
+            nav=nav_html(page["slug"]),
         )
         (OUT / f"{page['slug']}.html").write_text(doc, encoding="utf-8")
         print(f"wrote {page['slug']}.html  ({len(doc) // 1024} KB, {len(toc)} toc entries)")
 
     index = INDEX_TMPL.format(
         site=SITE_NAME,
-        cards="\n".join(card(p) for p in PAGES),
+        nav=nav_html("index"),
+        cards="\n".join(card(p) for p in PAGES if p.get("card", True)),
     )
     (OUT / "index.html").write_text(index, encoding="utf-8")
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
@@ -425,4 +477,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
 

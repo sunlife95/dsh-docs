@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模块三 · Introduction to Model Context Protocol · 学习与部署</title>
+<meta name="description" content="10 讲：用 Python SDK 从零写 MCP server 与 client，掌握三个原语。">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="dot"></span><span class="name">学习与部署</span></a>
+  <nav class="topnav">
+    <a href="index.html">首页</a>
+    <a href="learning-path.html">学习路线</a>
+    <a href="deployment.html">部署方案</a>
+    <a href="course-00.html" aria-current="page">课程</a>
+  </nav>
+</header>
+<div class="shell">
+  <aside class="toc">
+    <p class="toc-title">本页目录</p>
+    <ul><li><a href="#s1">这个模块在讲什么</a></li><li><a href="#s2">学完能做什么</a></li><li><a href="#s3">第 1 讲 · 认识 MCP（2 min）</a></li><li><a href="#s4">第 2 讲 · MCP 客户端（2 min）</a></li><li><a href="#s5">第 3 讲 · 用 MCP 定义 tools（10 min）</a></li><li><a href="#s6">第 4 讲 · 服务器调试器（3 min）</a></li><li><a href="#s7">第 5 讲 · 实现一个客户端（10 min）</a></li><li><a href="#s8">第 6 讲 · 定义 resources（8 min）</a></li><li><a href="#s9">第 7 讲 · 读取 resources（7 min）</a></li><li><a href="#s10">第 8 讲 · 定义 prompts（5 min）</a></li><li><a href="#s11">第 9 讲 · client 中的 prompts（7 min）</a></li><li><a href="#s12">第 10 讲 · MCP 复盘（2 min）</a></li><li><a href="#s13">模块小结</a></li><li><a href="#s14">走完三个模块之后</a></li></ul>
+  </aside>
+  <main>
+    <article>
+      <blockquote><p>原课：<a href="https://academy.claude.com/courses/introduction-to-model-context-protocol">Introduction to Model Context Protocol</a> · 10 讲 · 标称 1 小时 讲义约 3 小时（含动手）。前置：模块二学完，能自己写出 agent loop；Python 的 <code>async/await</code> 不陌生。</p></blockquote>
+<h2 id="s1">这个模块在讲什么</h2>
+<p>模块二里你的 agent 只能调你自己写的那几个函数。要让它读数据库、查 Linear、发 Slack，你有两条路：给每个系统手写一套 tool schema 并长期维护，或者——接一个 MCP server，让别人替你维护。</p>
+<p>MCP 的核心不是&quot;多了一种接工具的方式&quot;，而是<strong>责任转移</strong>：tool 的定义、schema、调用细节都由 server 端负责，你的 agent 只做 client。</p>
+<p>这一模块用 Python SDK 从零写一个 MCP server 和一个 MCP client，把三个原语（tools / resources / prompts）都过一遍。做完你会对&quot;谁该拥有控制权&quot;这件事有判断力——这比记住 API 重要得多。</p>
+<h2 id="s2">学完能做什么</h2>
+<ul><li>用 FastMCP 装饰器写一个 server，自动生成 tool schema，不用手写 JSON</li><li>用 Inspector 在<strong>不接完整应用</strong>的情况下调试 server</li><li>写一个 client，把 server 的 tools 暴露给 Claude</li><li>分清 tools / resources / prompts 三条边界，并解释为什么不能互换</li><li>给 MCP server 加 prompts，让用户在 CLI 里用 <code>/</code> 直接调</li></ul>
+<h2 id="s3">第 1 讲 · 认识 MCP（2 min）</h2>
+<p><strong>一句话</strong>：MCP 是一层通信层，它把 tool 的定义与执行从你的 server 转移到专门的 MCP servers 上，省掉大量集成代码。</p>
+<p><strong>要点</strong></p>
+<ul><li>基本架构：你的 server 充当 <strong>MCP Client</strong>，连接多个 <strong>MCP Servers</strong>；每个 MCP Server 是对某个外部服务的接口，内部含 tools、prompts、resources。</li><li>用 GitHub 说明问题规模：repositories、pull requests、issues、projects…… 不采用 MCP 的话，这些 tool schema 与函数都得你自己写、自己测、长期维护。</li><li>MCP 的做法：由 GitHub MCP Server 提供 <code>get_repos()</code> 等标准化 tools 并直连 GitHub API，你的 server 只跟它通信。</li><li>谁来写 server：任何人都可以；服务提供方通常会发布官方实现（例如 AWS 为各项服务发布官方 server）。</li><li><strong>MCP 与 tool use 是互补关系，不是替代关系</strong>。</li></ul>
+<p><strong>命令 / 代码</strong>：无</p>
+<p><strong>练习</strong>：画一张架构图——你的 server 里放 MCP Client，连两个 MCP Servers，标出各自的 tools/prompts/resources 以及它们调用的外部服务；再列出&quot;不用 MCP 时你要为 GitHub 手写哪些 tool&quot;。</p>
+<p><strong>坑</strong>：把 MCP 当成 tool use 的替代品。MCP 提供的是现成的 schema 与函数，tool use 讲的是 Claude 如何调用它们。</p>
+<h2 id="s4">第 2 讲 · MCP 客户端（2 min）</h2>
+<p><strong>一句话</strong>：MCP client 是应用与 MCP servers 之间的通信桥梁，它替你处理消息交换和协议细节。</p>
+<p><strong>要点</strong></p>
+<ul><li>核心特性是 <strong>transport agnostic</strong>：client 与 server 可按部署方式选择不同协议。</li><li>最常见的是同机经 <strong>stdio</strong> 通信；也可走 HTTP、WebSockets 及其他网络协议。</li><li>主要消息对：<code>ListToolsRequest</code> / <code>ListToolsResult</code> 问&quot;你提供哪些 tools&quot;；<code>CallToolRequest</code> / <code>CallToolResult</code> 带参数执行并取回结果。</li><li>完整链路：用户提问 → server 需要知道有哪些 tools → 向 client 索取 → client 发 <code>ListToolsRequest</code> 收 <code>ListToolsResult</code> → 问题 + 可用 tools 交给 Claude → Claude 决定调 → server 让 client 执行 → client 发 <code>CallToolRequest</code>，MCP server 实际调 GitHub API → 数据以 <code>CallToolResult</code> 回流 → server 交给 Claude → Claude 出最终回答 → 返回用户。</li><li>client 把通信复杂度屏蔽掉，你专注应用逻辑。</li></ul>
+<p><strong>命令 / 代码</strong>：无</p>
+<p><strong>练习</strong>：合上页面，把上述链路默画成时序图，画出用户、server、MCP client、MCP server、Claude、GitHub 六个角色，圈出哪几步属于 ListTools、哪几步属于 CallTool。</p>
+<p><strong>坑</strong>：默认认为 client 与 server 必然同机、只能 stdio。同一套消息可以跑在 stdio、HTTP、WebSockets 之上。</p>
+<h2 id="s5">第 3 讲 · 用 MCP 定义 tools（10 min）</h2>
+<p><strong>一句话</strong>：用官方 Python SDK 的装饰器加类型提示定义 tools，SDK 自动生成 JSON schema。</p>
+<p><strong>要点</strong></p>
+<ul><li>课程基于 <code>cli_project.zip</code> 起步项目（带 MCP client 与 server 的命令行 chatbot）；解压后把 API key 写进 <code>.env</code>，用 uv（推荐）或 pip 装依赖。</li><li>课程用 MCP Python SDK <strong>第 1 版</strong>；自建项目要装 <code>&quot;mcp[cli]&lt;2&quot;</code>。</li><li>一行初始化：<code>mcp = FastMCP(&quot;DocumentMCP&quot;, log_level=&quot;ERROR&quot;)</code>。</li><li>文档存在内存字典 <code>docs</code> 里，key 是文档 ID（如 <code>deposition.md</code>、<code>report.pdf</code>），value 是内容。</li><li><code>@mcp.tool(name=..., description=...)</code> 注册，函数参数即必填参数，<code>Field(description=...)</code> 给参数说明帮 Claude 理解用途。</li><li>SDK 的四点收益：不用手写 JSON schema、类型提示自动校验、参数描述清晰、Python 异常天然充当错误处理。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-python">from mcp.server.fastmcp import FastMCP
+from pydantic import Field
+
+mcp = FastMCP(&quot;DocumentMCP&quot;, log_level=&quot;ERROR&quot;)
+
+@mcp.tool(
+    name=&quot;read_doc_contents&quot;,
+    description=&quot;Read the contents of a document and return it as a string.&quot;
+)
+def read_document(
+    doc_id: str = Field(description=&quot;Id of the document to read&quot;)
+):
+    if doc_id not in docs:
+        raise ValueError(f&quot;Doc with id {doc_id} not found&quot;)
+    return docs[doc_id]</code></pre>
+<p><strong>练习</strong>：往 <code>docs</code> 加一条新文档，再写第三个 tool <code>delete_document(doc_id: str)</code>，注册后确认能导入、出现在 tool 列表里。</p>
+<p><strong>坑</strong>：SDK 第 2 版把 <code>FastMCP</code> 改名为 <code>MCPServer</code>；装成第 2 版，上面的 import 会直接失败。</p>
+<h2 id="s6">第 4 讲 · 服务器调试器（3 min）</h2>
+<p><strong>一句话</strong>：Python MCP SDK 自带浏览器版 inspector，不接完整应用就能实时调试和测试 server。</p>
+<p><strong>要点</strong></p>
+<ul><li>先激活 Python 环境（命令见项目 README）；inspector 还要求 <strong>Node.js 22.19+</strong>。</li><li>界面按 inspector 第 2 版讲解，课程视频与截图是第 1 版，外观不同，别照着找按钮。</li><li>关键元素：server 卡片上的开关（连上 server）、连上后出现的 <strong>Tools / Prompts / Resources</strong> 三个 tab、工具列表与测试面板。</li><li>打开开关后状态从 &quot;Disconnected&quot; 变 &quot;Connected&quot;。</li><li>测 tool：进 Tools tab 选 <code>read_doc_contents</code>，填 <code>doc_id</code>（如 <code>deposition.md</code>），点 <strong>Execute Tool</strong>，看成功状态与实际返回数据。</li><li>inspector 在多次调用间<strong>保留 server 状态</strong>，所以先 edit 再 read 能验证改动；适合快速迭代、试边界、看错误信息。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-bash">mcp dev mcp_server.py
+
+# 若未使用 uv 搭建项目，改用：
+npx @modelcontextprotocol/inspector mcp run mcp_server.py</code></pre>
+<p>命令会打印以 <code>http://127.0.0.1:6274</code> 开头的本地 URL，没自动打开就手动复制。</p>
+<p><strong>练习</strong>：起 inspector，先对 <code>deposition.md</code> 跑 <code>read_doc_contents</code>，再用 <code>edit_document</code> 替换其中一句，最后再 read 一次确认生效；顺便传一个不存在的 <code>doc_id</code> 看报错。</p>
+<p><strong>坑</strong>：两个环境前提容易漏——Node.js 需 22.19+；<code>mcp dev</code> 依赖 uv 启动 server，项目不是用 uv 建的就必须换成 npx 那条，否则起不来。</p>
+<h2 id="s7">第 5 讲 · 实现一个客户端（10 min）</h2>
+<p><strong>一句话</strong>：自己写一个 MCP client 类包住 Client Session，对外只暴露 <code>list_tools()</code> 和 <code>call_tool()</code>。</p>
+<p><strong>要点</strong></p>
+<ul><li>真实项目通常只实现 client 或 server 之一；本项目两者都写，只为看清如何配合。</li><li>两个组成部分：<strong>MCP Client</strong>（你写的自定义类）与 <strong>Client Session</strong>（到 server 的真实连接，属 SDK）。</li><li>session 需要谨慎的资源管理，用完必须清理连接，所以用类包一层自动完成 cleanup。</li><li>应用在两处用到 client：取出可用 tools 送给 Claude；Claude 要求时执行对应 tool。</li><li><code>list_tools()</code> 调 session 的内置方法返回 <code>result.tools</code>；<code>call_tool(name, input)</code> 透传给 server 并返回结果。</li><li>client 文件底部带测试代码，直接跑即可验证：应打印出 tool 定义，含 description 与 input schema。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-python">async def list_tools(self) -&gt; list[types.Tool]:
+    result = await self.session().list_tools()
+    return result.tools
+
+async def call_tool(
+    self, tool_name: str, tool_input: dict
+) -&gt; types.CallToolResult | None:
+    return await self.session().call_tool(tool_name, tool_input)
+
+async with MCPClient(
+    command=&quot;uv&quot;, args=[&quot;run&quot;, &quot;mcp_server.py&quot;]
+) as client:
+    result = await client.list_tools()
+    print(result)</code></pre>
+<p><strong>练习</strong>：跑 <code>uv run mcp_client.py</code> 确认列表里有 <code>read_doc_contents</code> 与 <code>edit_document</code>；把测试代码改成调 <code>call_tool(&quot;read_doc_contents&quot;, {&quot;doc_id&quot;: &quot;spec.txt&quot;})</code> 并打印内容；最后跑 <code>uv run main.py</code> 问 &quot;What is the contents of the report.pdf document?&quot;，观察五步流程。</p>
+<p><strong>坑</strong>：Client Session 的连接不会被自动回收。裸用 session 而不负责 cleanup，就会漏资源释放。</p>
+<h2 id="s8">第 6 讲 · 定义 resources（8 min）</h2>
+<p><strong>一句话</strong>：resources 让 MCP server 像 HTTP server 里的 GET 处理器一样，把数据以<strong>只读</strong>方式暴露给 client。</p>
+<p><strong>要点</strong></p>
+<ul><li>采用 request-response：client 发带 URI 的 <code>ReadResourceRequest</code>，server 处理 URI、跑对应函数，返回 <code>ReadResourceResult</code>。</li><li><strong>Direct resources</strong> 的 URI 静态不变，适合不需要参数的操作（如列出所有文档名）。</li><li><strong>Templated resources</strong> 的 URI 带参数，Python SDK 自动解析并作为 keyword arguments 传给函数。</li><li>用 <code>mime_type</code> 提示数据类型：<code>application/json</code> 用于结构化数据、<code>text/plain</code> 纯文本、<code>application/pdf</code> 二进制。</li><li>SDK 自动序列化返回值，不用手动转 JSON 字符串。</li><li>典型场景：用户输入 <code>@document_name</code> 时把内容直接注入 prompt，省掉一次 tool call。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-python">@mcp.resource(
+    &quot;docs://documents&quot;,
+    mime_type=&quot;application/json&quot;
+)
+def list_docs() -&gt; list[str]:
+    return list(docs.keys())
+
+@mcp.resource(
+    &quot;docs://documents/{doc_id}&quot;,
+    mime_type=&quot;text/plain&quot;
+)
+def fetch_doc(doc_id: str) -&gt; str:
+    if doc_id not in docs:
+        raise ValueError(f&quot;Doc with id {doc_id} not found&quot;)
+    return docs[doc_id]</code></pre>
+<pre><code class="language-bash">uv run mcp dev mcp_server.py</code></pre>
+<p><strong>练习</strong>：给 server 加上这两个 resource，启动 Inspector，在 <strong>Resources</strong> 标签的 <strong>URIs</strong> 与 <strong>Templates</strong> 两个 section 各点开一次，确认返回的 <code>mimeType</code> 和序列化后的数据。</p>
+<p><strong>坑</strong>：resources 定位是&quot;取信息而不是执行动作&quot;。有副作用（写文件、调外部写接口）就应放进 tools——硬塞进 resource 违背它类似 GET 的语义。</p>
+<h2 id="s9">第 7 讲 · 读取 resources（7 min）</h2>
+<p><strong>一句话</strong>：在 client 侧实现 <code>read_resource</code>，按 MIME type 解析返回内容，再直接并进 prompt。</p>
+<p><strong>要点</strong></p>
+<ul><li>从 <code>pydantic</code> 导入 <code>AnyUrl</code>，先把字符串 URI 包成 <code>AnyUrl(uri)</code>，再传给 <code>session().read_resource()</code>。</li><li>结果在 <code>result.contents</code> 列表里；页面取 <code>contents[0]</code>，理由是&quot;通常一次只需要一个 resource&quot;。</li><li>先用 <code>isinstance(resource, types.TextResourceContents)</code> 判断是否文本，再按 <code>resource.mimeType</code> 分支处理。</li><li><code>application/json</code> 用 <code>json.loads(resource.text)</code>；其他类型直接返回 <code>resource.text</code>。</li><li>在 CLI 里敲 <code>@</code> 触发 autocomplete，用方向键 + 空格选中后内容直接进 prompt，不必再让模型额外调 tool。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-python">import json
+from pydantic import AnyUrl
+
+async def read_resource(self, uri: str) -&gt; Any:
+    result = await self.session().read_resource(AnyUrl(uri))
+    resource = result.contents[0]
+
+    if isinstance(resource, types.TextResourceContents):
+        if resource.mimeType == &quot;application/json&quot;:
+            return json.loads(resource.text)
+
+    return resource.text</code></pre>
+<p><strong>练习</strong>：把 <code>read_resource</code> 接进 client，让 <code>@report.pdf</code>（纯文本）和一个 JSON resource 各走一条分支，打印解析后对象的类型来验证。</p>
+<p><strong>坑</strong>：<code>contents[0]</code> 只取第一条。同一 URI 返回多条 contents 时，其余会被静默丢弃。</p>
+<h2 id="s10">第 8 讲 · 定义 prompts（5 min）</h2>
+<p><strong>一句话</strong>：prompts 是 server 作者预先写好、反复测试的指令模板，client 直接取用，用户不必从零写。</p>
+<p><strong>要点</strong></p>
+<ul><li>用 <code>@mcp.prompt(name=..., description=...)</code> 装饰器定义，函数返回 <code>list[base.Message]</code>。</li><li>参数用 <code>Field(description=...)</code> 声明，client 传来的 arguments 变成 keyword arguments。</li><li>返回的消息列表直接发给 Claude；可以混合多条 user / assistant 构造更复杂的对话流程。</li><li>示例 <code>/format doc_id</code>：让 Claude 用 <code>edit_document</code> 改写文档，最后只回最终版本、不解释改动。</li><li>在 Inspector 里选中 prompt 填参数，能看到变量插值后真正发给 Claude 的消息。</li><li>四点收益：consistency、expertise、reusability、maintenance（改一处即改善所有 client）。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-python">from mcp.server.fastmcp.prompts import base
+
+@mcp.prompt(
+    name=&quot;format&quot;,
+    description=&quot;Rewrites the contents of the document in Markdown format.&quot;
+)
+def format_document(
+    doc_id: str = Field(description=&quot;Id of the document to format&quot;)
+) -&gt; list[base.Message]:
+    prompt = f&quot;&quot;&quot;
+Your goal is to reformat a document to be written with markdown syntax.
+
+The id of the document you need to reformat is:
+&lt;document_id&gt;
+{doc_id}
+&lt;/document_id&gt;
+
+Add in headers, bullet points, tables, etc as necessary. Feel free to add in structure.
+Use the &#x27;edit_document&#x27; tool to edit the document. After the document has been edited, respond with the final version of the doc. Don&#x27;t explain your changes.
+&quot;&quot;&quot;
+
+    return [
+        base.UserMessage(prompt)
+    ]</code></pre>
+<p><strong>练习</strong>：照抄这个 <code>format</code> prompt，在 Inspector 里用 <code>doc_id=plan.md</code> 看插值后的完整文本，再把 <code>description</code> 改成中文，确认 prompt 列表同步变化。</p>
+<p><strong>坑</strong>：用户随手敲一句&quot;Convert report.pdf to markdown&quot;也能拿到过得去的结果，很容易因此觉得不必专门写 prompt。但只有经过测试、覆盖边界情况的专用 prompt 才稳定。</p>
+<h2 id="s11">第 9 讲 · client 中的 prompts（7 min）</h2>
+<p><strong>一句话</strong>：给 client 补上 <code>list_prompts</code> 与 <code>get_prompt</code>，把 server 里的 prompts 变成 CLI 中的斜杠命令。</p>
+<p><strong>要点</strong></p>
+<ul><li><code>list_prompts</code> 只是转发：调 <code>session().list_prompts()</code> 返回 <code>result.prompts</code>。</li><li><code>get_prompt(prompt_name, args)</code> 把 args 交给 server 做变量插值，返回 <code>result.messages</code>。</li><li>args 的 key 必须对应 prompt 函数的参数名，例如 <code>{&quot;doc_id&quot;: &quot;plan.md&quot;}</code>。</li><li>在 CLI 里输入 <code>/</code> 会把可用 prompts 作为命令列出，选中后整段消息发往 Claude。</li><li>server 侧约定：prompt 要 high-quality、well-tested，且贴合该 server 的用途。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-python">async def list_prompts(self) -&gt; list[types.Prompt]:
+    result = await self.session().list_prompts()
+    return result.prompts
+
+async def get_prompt(self, prompt_name, args: dict[str, str]):
+    result = await self.session().get_prompt(prompt_name, args)
+    return result.messages</code></pre>
+<p><strong>练习</strong>：实现这两个方法，在 CLI 里用 <code>/</code> 列出 prompts，再用 <code>{&quot;doc_id&quot;: &quot;plan.md&quot;}</code> 取回消息并打印条数与各条 role。</p>
+<p><strong>坑</strong>：页面专门警告——用方向键高亮 &quot;format&quot; 后要按<strong>空格</strong>而不是 Enter，此时按 Enter 会让应用崩掉。</p>
+<h2 id="s12">第 10 讲 · MCP 复盘（2 min）</h2>
+<p><strong>一句话</strong>：三个原语的分界线在于<strong>谁控制它</strong>——tools 归 Claude，resources 归你的应用，prompts 归用户。</p>
+<p><strong>要点</strong></p>
+<div class="table-scroll"><table><thead><tr><th>原语</th><th>谁控制</th><th>典型用途</th></tr></thead><tbody><tr><td><strong>tools</strong></td><td>Claude（模型决定何时调）</td><td>给 agent 增加新能力</td></tr><tr><td><strong>resources</strong></td><td>应用代码（你的 app 决定何时取）</td><td>填 UI 的 autocomplete、给对话补上下文</td></tr><tr><td><strong>prompts</strong></td><td>用户（按钮、菜单、slash command）</td><td>预定义工作流</td></tr></tbody></table></div>
+<ul><li>决策口诀：要给 Claude 新能力用 tools；要把数据弄进 app 做 UI 或上下文用 resources；要给用户预定义工作流用 prompts。</li><li>界面对照：Claude 输入框下方的 workflow 按钮是 prompts，Google Drive 集成是 resources，执行代码或做计算用的是 tools。</li></ul>
+<p><strong>命令 / 代码</strong>：无</p>
+<p><strong>练习</strong>：把自己项目里的功能列成一张表，逐条标注归 Claude、app 还是 user 控制，找出一个放错 primitive 的功能并写下该改成哪个。</p>
+<p><strong>坑</strong>：这些只是 high-level guidelines，不是硬规则。若按&quot;功能看起来像什么&quot;而不按&quot;谁该拥有控制权&quot;来选，就会把控制权放错层。</p>
+<h2 id="s13">模块小结</h2>
+<p><strong>自测</strong></p>
+<ol><li>为什么 resources 不能拿来执行写操作？违反了它的什么语义？</li><li><code>contents[0]</code> 的写法在什么情况下会悄悄丢数据？</li><li>用户点一个按钮触发预定义流程——这该是 tool、resource 还是 prompt？</li></ol>
+<p><strong>综合练习（约 90 分钟）</strong></p>
+<p>写一个自己的 MCP server，至少包含：</p>
+<ul><li>2 个 tools（其中一个有副作用）</li><li>1 个 templated resource（返回 JSON）</li><li>1 个 prompt（带参数，在 CLI 里能用 <code>/</code> 调）</li></ul>
+<p>然后用 Inspector 验证一遍，再接到模块二写的 agent 里，跑一个真实任务。</p>
+<h2 id="s14">走完三个模块之后</h2>
+<p>到这里，你已经具备&quot;能开发自己的 agent&quot;的全部零件：<strong>用户直觉</strong>（模块一）、<strong>循环与工具</strong>（模块二）、<strong>外部世界</strong>（模块三）。</p>
+<p>接下来缺的不是知识，是一次完整的交付：一个你自己会用、有评测、有边界的 agent。选题和验收标准在 <a href="course-00.html">总纲</a> 的&quot;学完你应该能做到&quot;一节。</p>
+      <footer class="pagefoot">
+        <span>生成于 2026-12-10</span>
+        <span>纯静态站点 · 无后端 · 无追踪</span>
+        <a href="index.html">← 回到首页</a>
+      </footer>
+    </article>
+  </main>
+</div>
+<script src="assets/app.js"></script>
+</body>
+</html>

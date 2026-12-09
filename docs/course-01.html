@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模块一 · Claude Code 101 · 学习与部署</title>
+<meta name="description" content="12 讲：把一个成熟 agent 用熟，建立循环、上下文与权限的直觉。">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="dot"></span><span class="name">学习与部署</span></a>
+  <nav class="topnav">
+    <a href="index.html">首页</a>
+    <a href="learning-path.html">学习路线</a>
+    <a href="deployment.html">部署方案</a>
+    <a href="course-00.html" aria-current="page">课程</a>
+  </nav>
+</header>
+<div class="shell">
+  <aside class="toc">
+    <p class="toc-title">本页目录</p>
+    <ul><li><a href="#s1">这个模块在讲什么</a></li><li><a href="#s2">学完能做什么</a></li><li><a href="#s3">第 1 讲 · 什么是 Claude Code（5 min）</a></li><li><a href="#s4">第 2 讲 · Claude Code 如何工作（5 min）</a></li><li><a href="#s5">第 3 讲 · 安装 Claude Code（6 min）</a></li><li><a href="#s6">第 4 讲 · 你的第一个 prompt（6 min）</a></li><li><a href="#s7">第 5 讲 · 探索 → 计划 → 编码 → 提交（8 min）</a></li><li><a href="#s8">第 6 讲 · 上下文管理（7 min）</a></li><li><a href="#s9">第 7 讲 · 代码审查（10 min）</a></li><li><a href="#s10">第 8 讲 · CLAUDE.md 文件（10 min）</a></li><li><a href="#s11">第 9 讲 · Subagents（6 min）</a></li><li><a href="#s12">第 10 讲 · Skills（3 min）</a></li><li><a href="#s13">第 11 讲 · MCP（6 min）</a></li><li><a href="#s14">第 12 讲 · Hooks（6 min）</a></li><li><a href="#s15">模块小结</a></li></ul>
+  </aside>
+  <main>
+    <article>
+      <blockquote><p>原课：<a href="https://academy.claude.com/courses/claude-code-101">Claude Code 101</a> · 12 讲 · 标称 1.5 小时 讲义约 3 小时（含动手）。这一模块的目标不是&quot;会点按钮&quot;，而是<strong>把 agent 的行为方式看明白</strong>——因为模块二要你亲手把这个循环写出来。</p></blockquote>
+<h2 id="s1">这个模块在讲什么</h2>
+<p>Claude Code 是一个已经造好的 agent。它读你的代码库、改文件、跑命令、连外部工具。先用熟它，你会自然获得三个直觉：agent 是怎么&quot;想&quot;下一步的、上下文是怎么被吃掉的、什么时候该让它自己跑、什么时候必须拦一下。</p>
+<p>这三个直觉，就是模块二里那几十行 <code>while</code> 循环的设计依据。</p>
+<h2 id="s2">学完能做什么</h2>
+<ul><li>说清 agentic loop 的五个环节，以及每种 permission mode 的适用场景</li><li>用 Plan Mode 把&quot;探索 + 计划&quot;做在前面，减少返工</li><li>判断一个会话该 <code>/compact</code> 还是 <code>/clear</code>，并解释为什么</li><li>用 <code>CLAUDE.md</code>、skills、subagents、hooks 把 Claude Code 调成贴合自己工作流的样子</li></ul>
+<h2 id="s3">第 1 讲 · 什么是 Claude Code（5 min）</h2>
+<p><strong>一句话</strong>：Claude Code 是一个 agentic coding tool——它直接拥有文件、终端和整个代码库的访问权，而不是在对话框里让你复制粘贴。</p>
+<p><strong>要点</strong></p>
+<ul><li>它与 Claude.ai 的本质差别是<strong>访问权</strong>：能读代码库、能改文件、能跑命令、能联网查文档。</li><li>核心概念是 <strong>AI Agent</strong>：能作用于环境、为达成目标执行动作的软件，底层是 LLM 在实时循环中运行，可调用 tools、外部服务，甚至其他 agent。</li><li>四件实际能力：读懂代码库（解释功能、追踪 bug）、跨项目改文件（重构并更新所有引用）、跑终端命令（构建/测试/装包，并据输出决定下一步）、搜索最新文档。</li><li>三个前提：<strong>context window 有限</strong>（所以它靠策略定位答案，而不是把整个仓库塞进去）、<strong>权限由你掌控</strong>、<strong>它会犯错</strong>。</li><li>入口：终端、VS Code、JetBrains、Desktop、Web。</li></ul>
+<p><strong>命令 / 代码</strong>：无</p>
+<p><strong>练习</strong>：在你熟悉的项目里做一次纯只读探查——「解释 X 功能怎么实现，并追踪某个 bug 可能出现在哪些文件」，全程不批准任何写操作，观察它如何逐层缩小范围。</p>
+<p><strong>坑</strong>：页面明确提醒它会误解意图、引入 bug、把方案做得过度工程化（over-engineer）。保持人在环内，才能在这些问题发生前发现。</p>
+<h2 id="s4">第 2 讲 · Claude Code 如何工作（5 min）</h2>
+<p><strong>一句话</strong>：靠一个 agentic loop 运转——收集上下文、采取行动、验证结果，直到可验证地完成。</p>
+<p><strong>要点</strong></p>
+<ul><li><strong>五步循环</strong>：你给 prompt → Claude 收集上下文（返回文本或 tool call）→ 执行动作（改文件、跑命令）→ 验证是否达成目标 → 达成则停下等下一个 prompt，未达成则回到循环。</li><li>循环中你随时可以补上下文、打断（interrupt）、改变方向（steer）。</li><li><strong>Context</strong>：窗口里装着对话、文件内容、命令输出；接近上限时自动压缩（compact），自行判断哪些可删或可摘要。</li><li><strong>Tools</strong> 是 agent 的骨架：普通助手是文本进文本出，tools 让 Claude 决定<strong>何时</strong>执行代码。</li><li><strong>四种 permission mode</strong>：<ul><li><strong>Manual</strong> —— 改文件或跑 shell 前征求同意（内置只读命令如 <code>ls</code>、<code>git status</code> 除外）</li><li><strong>Accept edits</strong> —— 改文件免问，<code>mkdir</code>/<code>mv</code>/<code>rm</code> 等常见文件系统命令也免问，其余仍问</li><li><strong>Plan mode</strong> —— 只读探索，不改源文件，先产出计划</li><li><strong>Auto mode</strong> —— 无例行确认，后台分类器筛查，专门拦不可逆、破坏性或越出环境的操作</li></ul></li><li>新会话的默认模式取决于版本与设置，不是固定的。</li></ul>
+<p><strong>命令 / 代码</strong>：无</p>
+<p><strong>练习</strong>：在同一会话里先手动批准几次操作，再用 <code>Shift + Tab</code> 切到 accept edits 模式跑个小改动，对比两者分别在<strong>哪一步</strong>打断你。</p>
+<p><strong>坑</strong>：跳过权限要谨慎——放开跑命令的自由之后，出错就更难在发生前拦住。另外别假定&quot;上次的默认模式&quot;还在。</p>
+<h2 id="s5">第 3 讲 · 安装 Claude Code（6 min）</h2>
+<p><strong>一句话</strong>：五个入口都能装，但先要有付费订阅（Pro/Max/Ultra/Team/Enterprise）、Console 账号，或受支持的云厂商访问权——免费版不含 Claude Code。</p>
+<p><strong>要点</strong></p>
+<ul><li>终端安装：macOS/Linux/WSL 用脚本，Windows 用 PowerShell（提示符以 <code>PS</code> 开头）。</li><li>Homebrew 与 winget 也能装，但这两个渠道<strong>默认不自动更新</strong>。</li><li><strong>在哪个目录运行 <code>claude</code>，它就能访问该目录及其全部子目录</strong>——这是最容易忽略的一条。</li><li>VS Code：扩展面板搜 &quot;Claude Code&quot;，认准 Anthropic 的蓝色认证标记。</li><li>JetBrains：插件实际调用 <code>claude</code> 命令，所以<strong>必须先装终端版</strong>。</li><li>Desktop 自带 Claude Code；Web 端（<code>claude.ai/code</code>）只能操作 GitHub 仓库。</li><li>选择建议：追新功能选终端（新特性先到终端）、贴身开发选 IDE、后台跑选 Desktop、远程改 GitHub 仓库选 Web。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-bash">curl -fsSL https://claude.ai/install.sh | bash</code></pre>
+<pre><code class="language-powershell">irm https://claude.ai/install.ps1 | iex</code></pre>
+<pre><code class="language-bat">curl -fsSL https://claude.ai/install.cmd -o install.cmd &amp;&amp; install.cmd &amp;&amp; del install.cmd</code></pre>
+<p>另有 <code>brew install --cask claude-code</code> / <code>winget install Anthropic.ClaudeCode</code>。装完在项目目录执行 <code>claude</code>。</p>
+<p><strong>练习</strong>：装完在一个小项目根目录运行 <code>claude</code>，登录后让它读一个<strong>子文件夹</strong>里的文件，验证&quot;当前目录 + 子目录&quot;的访问范围确实生效。</p>
+<p><strong>坑</strong>：Homebrew / winget 装的版本不会自动更新，容易不知不觉停在旧版本；JetBrains 插件依赖终端版，跳过终端安装插件就不工作。</p>
+<h2 id="s6">第 4 讲 · 你的第一个 prompt（6 min）</h2>
+<p><strong>一句话</strong>：像跟任何 AI 助手那样说话，但 prompt 越<strong>描述性</strong>越好，并且先选好权限模式。</p>
+<p><strong>要点</strong></p>
+<ul><li><code>Shift + Tab</code> 在 Manual / Accept edits / Auto mode 之间循环，菜单里还包含 <strong>Plan Mode</strong>。</li><li>Plan Mode 会接住你的 prompt，读文件、跑 shell 分析代码库、研究实现方案，<strong>不动源文件</strong>，中途会问澄清问题，最后给一份可执行的详细计划。</li><li>它最适合规划复杂改动、或做一次安全的代码审查。</li><li>审计划时，如果你预期的文件没被点名，就告诉它漏了什么，让它重读一遍计划。</li><li>接受计划时所选的选项决定后续权限模式（每次编辑前询问 / auto mode）。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-text">My app needs a dark mode implemented across the entire app. Can you create a toggle switch on the header that allows a user to toggle between light mode and dark mode? I need you to find a good contrast color that works based on my existing light theme.</code></pre>
+<p>操作：在项目根目录运行 <code>claude</code>，按 <code>Shift + Tab</code> 直到状态栏显示 <code>plan mode on</code>，再输入上面的 prompt。</p>
+<p><strong>练习</strong>：打开一个你熟悉的项目，切到 <code>plan mode on</code>，提一个你本来就要做的小改动；在接受计划前，先检查它是否点出了你预期的文件。</p>
+<p><strong>坑</strong>：直接照单接受计划。页面明说：如果预期的文件没出现在计划里，就是方向已经偏了，此时纠正成本最低。</p>
+<h2 id="s7">第 5 讲 · 探索 → 计划 → 编码 → 提交（8 min）</h2>
+<p><strong>一句话</strong>：先用 Plan Mode 把探索和计划做扎实，再动手写、审查、提交，能省掉大量返工。</p>
+<p><strong>要点</strong></p>
+<ul><li><code>Shift + Tab</code> 到 <code>plan mode on</code>，此时 Claude 不能编辑文件，只能读文件和跑 shell 来摸清实现路径。</li><li>计划给出后先审阅；不满足要求就指定它改某几部分——<strong>这是写代码前最容易纠正方向的环节</strong>。</li><li>只想了解代码库、不打算改动，可以单独跑 explore subagent，不必进 Plan Mode。</li><li>编码阶段抓三件事：在计划里写清 success criteria；装好能验证目标的工具（例如浏览器扩展，让 Claude 直接操作 UI 测试）；准备一套可信的测试让它反复验证。</li><li>提交前跑一次 subagent code reviewer，让它以<strong>全新视角</strong>审查，避免受本次会话已有判断影响。</li></ul>
+<p><strong>命令 / 代码</strong>：无</p>
+<p><strong>练习</strong>：挑一个小改动（例如给上传流程加一种格式转换），进 plan mode 写下含 success criteria 的需求，审阅计划并要求它改一处，再选&quot;每次编辑前询问&quot;执行，最后自己跑测试。</p>
+<p><strong>坑</strong>：测试套件本身不可靠时，Claude 会把 false positive 当成成功信号一路做下去。交给它之前，先确认测试是可信的真实来源。</p>
+<h2 id="s8">第 6 讲 · 上下文管理（7 min）</h2>
+<p><strong>一句话</strong>：context window 是 Claude 的工作记忆，主动查看、压缩、重开比事后补救有效得多。</p>
+<p><strong>要点</strong></p>
+<ul><li>每条提示、每次读文件、每次 tool call 及其返回结果都占用窗口。</li><li>接近上限会自动 compaction：总结关键细节、丢弃无用结果，<strong>但这个过程可能丢细节</strong>。</li><li><code>/compact</code> 手动压缩到当前时点——适合同一个功能做到一半、还要继续推进。</li><li><code>/clear</code> 清空全部——适合开新功能，避免旧对话带来 bias。</li><li><code>/context</code> 给出规模、占用最大的类别、可视化分解。</li><li>三个省空间的做法：提示写具体（含糊的提示会让它自行探索，反而更贵）、关掉无关的 MCP server、把&quot;只要结果&quot;的任务交给 subagent（独立窗口，只回摘要）。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-bash">/context   # 查看上下文占用分解
+/compact   # 压缩到当前时点，保留记忆
+/clear     # 清空，全新开始</code></pre>
+<p><strong>练习</strong>：在一个已经跑了一阵的会话里运行 <code>/context</code> 找出占用最大的部分；继续同一功能就 <code>/compact</code>，开新功能就 <code>/clear</code>；再跑一次 <code>/context</code> 对比变化。</p>
+<p><strong>坑</strong>：把 compaction 当无损存档。重要结论要落到 <code>CLAUDE.md</code> 之类的外部载体上，否则压一次就没了。</p>
+<h2 id="s9">第 7 讲 · 代码审查（10 min）</h2>
+<p><strong>一句话</strong>：改动要过两道检查——自己读 diff，再让干净上下文的 reviewer 复查一遍。</p>
+<p><strong>要点</strong></p>
+<ul><li><code>/diff</code> 看未提交改动，也能看到 Claude 每一轮改了什么；面板默认隐藏 test 与 generated 文件，点计数行才展开。</li><li>读 diff 固定查三类问题：<strong>你没要求的改动</strong>（配置值被改、helper 被重写）、<strong>被弱化的测试</strong>（跳过、删除、放宽到刚好通过）、<strong>新依赖与硬编码值</strong>。</li><li>整段改错就 <code>/rewind</code>（空提示下按两次 <code>Esc</code>），选中产生该改动的 prompt，再选 &quot;Restore code and conversation&quot;。</li><li><code>/code-review</code> 从干净上下文起跑，<strong>只报告不修改</strong>，后台几秒到几分钟返回，按用量计费。</li><li>findings 分三堆：Fix now（真实且重要）、Ask why（拿不准就引用回去让它复查）、Leave it（真实但小，攒起来另开）。</li><li>让它修的时候一并要证据：跑测试并贴输出；如果修复本身膨胀成大改动，重跑一次 review。</li><li>大改、高风险、要交给同事的改动才两道都做；一行改动扫一眼 diff 就够。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-bash">/diff         # 看未提交改动
+/rewind       # 回滚到某个 prompt 之前（空提示按两次 Esc）
+/code-review  # 干净上下文的审查，只报告不改动</code></pre>
+<p><strong>练习</strong>：找一个未提交的小改动，先 <code>/diff</code> 按三类问题过一遍，再 <code>/code-review</code>，把 findings 分进三堆；挑一条追问 &quot;Check again and tell me whether the finding stands.&quot;，另一条修完附测试输出。</p>
+<p><strong>坑</strong>：<code>/rewind</code> 只回滚 Claude 用文件编辑工具改过的文件，<strong>不回滚纯 shell 命令造成的改动</strong>（如 <code>npm install</code>）；未 <code>git add</code> 的新文件在 <code>/diff</code> 里只显示为 untracked，看不到行内容。</p>
+<h2 id="s10">第 8 讲 · CLAUDE.md 文件（10 min）</h2>
+<p><strong>一句话</strong>：<code>CLAUDE.md</code> 是给代码库写的 onboarding 脚本，每次会话自动加载，把团队约定固化下来。</p>
+<p><strong>要点</strong></p>
+<ul><li>放项目根目录的 Markdown，启动会话时自动读取，内容追加到 prompt。</li><li>典型内容：技术栈、常用命令（dev / test / lint）、代码风格与目录约定。</li><li>两层：project-level 随仓库提交、全团队共享；user-level 放配置目录，只对自己所有项目生效，放个人偏好。</li><li>老是重复纠正同一件事，就让 Claude 把这条规则写进去。</li><li>用 <code>@</code> 引用项目内文档，<strong>被引用的文件每次会话都会一起加载</strong>，所以只 import 始终需要的内容。</li><li>新项目推荐先不写，先观察自己反复纠偏的地方，再 <code>/init</code> 生成，然后删掉&quot;不值得告诉新同事&quot;的行。</li><li>如果工作目录及上层都没有 <code>CLAUDE.md</code> / <code>CLAUDE.local.md</code>，默认改读 <code>AGENTS.md</code>。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-markdown"># Project
+
+This is a Next.js 15 app using the App Router, Tailwind, and Drizzle ORM.
+
+# Commands
+- Dev server: `pnpm dev`
+- Run tests: `pnpm test`
+- Lint: `pnpm lint`
+
+# Code Style
+- Use 2-space indentation
+- Prefer named exports
+- All API routes go in app/api/
+- Use server actions instead of API routes where possible
+
+## README.md
+
+See @README.md for the project overview.</code></pre>
+<p><strong>练习</strong>：挑一个没有 <code>CLAUDE.md</code> 的项目跑 <code>/init</code>，删掉不会对新同事交代的行，补一条你反复纠正的规则；开新会话提一个该规则覆盖的请求，看是否被遵守。</p>
+<p><strong>坑</strong>：<code>@</code> 导入的文件每次会话都加载，import 太多会无谓消耗 context window。</p>
+<h2 id="s11">第 9 讲 · Subagents（6 min）</h2>
+<p><strong>一句话</strong>：把探索、检索这类吃 context 的活交给拥有独立 context window 的 subagent 并行去跑，只把结论拿回主对话。</p>
+<p><strong>要点</strong></p>
+<ul><li>subagent 有隔离的 context window，跑完只返回 summary，过程不污染主上下文。</li><li>定义方式是带 YAML frontmatter 的 Markdown：放 <code>.claude/agents/</code> 只对当前项目生效，放 <code>~/.claude/agents/</code> 对所有项目生效。</li><li>最省事的做法是让 Claude 自己生成：说清要什么 subagent、存哪，它会写 name、description、prompt——<strong>description 决定它何时被调用</strong>。</li><li>进阶两项：persistent memory（跨对话保留记忆）、<code>skills</code> 键（按名字预加载 skill）。</li><li>注意预加载的差异：主对话里 skill 只占 name + description，<strong>subagent 里是整个 skill 全文进 context</strong>。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-text">Create a code-reviewer subagent in .claude/agents/ that reviews code for bugs and readability. Make it read-only.</code></pre>
+<p><strong>练习</strong>：建 <code>.claude/agents/</code>，让 Claude 生成上面这个只读 code-reviewer，然后拿一个真实小文件让它 review，观察它是否独立开 context 并只回结论。</p>
+<p><strong>坑</strong>：如果目录在 session 启动时还不存在，<strong>必须重启 Claude Code</strong> 才能加载新 subagent。</p>
+<h2 id="s12">第 10 讲 · Skills（3 min）</h2>
+<p><strong>一句话</strong>：把反复要向 Claude 解释的团队规范写进 <code>SKILL.md</code>，它按需自动加载。</p>
+<p><strong>要点</strong></p>
+<ul><li>skill 是教 Claude「某件事怎么做一次」的 markdown；agent skills 则是含 instructions、scripts、resources 的文件夹。</li><li>触发靠 description：Claude 把请求与所有可用 skill 的 description 比对，匹配上就激活。</li><li>个人 skill 放 home 目录的 <code>.claude/skills</code>（跟你走所有项目）；项目 skill 放仓库根目录 <code>.claude/skills</code>（clone 的人自动获得）。</li><li>与 <code>CLAUDE.md</code> 的区别：CLAUDE.md 每轮都加载；skill 按需加载，平时只占 name + description。</li><li>可以 <code>/name</code> 手动跑，Claude 也会自己判断该跑而自动跑——custom commands 已并入 skills。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-yaml">---
+disable-model-invocation: true
+---</code></pre>
+<p><strong>练习</strong>：把你最常重复解释的一条规范（如 commit message 格式）写成 <code>.claude/skills/&lt;name&gt;/SKILL.md</code>，description 写清&quot;何时用&quot;，再让 Claude 做一次相关任务，看是否自动加载。</p>
+<p><strong>坑</strong>：原课视频里说&quot;slash command 必须手打才能跑&quot;是<strong>错的</strong>——custom commands 已合并进 skills，Claude 会自行触发。不想它自作主张，就加 <code>disable-model-invocation: true</code>。</p>
+<h2 id="s13">第 11 讲 · MCP（6 min）</h2>
+<p><strong>一句话</strong>：MCP 是让 Claude Code 接入外部工具和数据源的开放标准。</p>
+<p><strong>要点</strong></p>
+<ul><li>先理解 agentic AI 里的 tools：让 Claude 能真正执行动作，而不只是回一段文字。</li><li>典型用法：接 Linear MCP server 拉 issue；接 Context7 这类 docs server 拿依赖的最新文档。</li><li>两类 server：<strong>HTTP</strong>（远端托管、走网络）与 <strong>stdio</strong>（本机进程）。</li><li>三种 scope：Local（仅当前项目、仅自己）、User（全部项目）、Project（<code>.mcp.json</code> 提交进版本库，全组同一套）。</li><li>省 context 三招：<code>/mcp</code> 关掉不用的 server；能用 CLI（<code>gh</code>、<code>aws</code>）就别用 MCP；给 server 配一个 skill 教 Claude 用好它的工具。tool search 默认开启，完整定义按需才进 context。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-bash">claude mcp add
+/mcp</code></pre>
+<p><strong>练习</strong>：加一个 MCP server（或先只跑 <code>/mcp</code> 看现状），在 <code>/mcp</code> 里 disable 一个没在用的 server，对比 context 占用感受。</p>
+<p><strong>坑</strong>：MCP server 即使没在用，工具名和说明也照样占 context window——每接一个都在吃空间，要定期用 <code>/mcp</code> 清理。</p>
+<h2 id="s14">第 12 讲 · Hooks（6 min）</h2>
+<p><strong>一句话</strong>：在生命周期特定节点跑命令，关键特性是 <strong>deterministic</strong>——每次都一定执行。</p>
+<p><strong>要点</strong></p>
+<ul><li>与 <code>CLAUDE.md</code> 的根本差别：写在 CLAUDE.md 里的&quot;每次编辑后跑 Prettier&quot;大多时候会执行，但偶尔会忘；hook 不依赖 Claude 的记性。</li><li>常见用途：编辑后自动格式化、记录执行过的命令以备合规、拦截危险操作、任务完成时通知。</li><li>在 <code>settings.json</code> 里配置：事件 + 可选 matcher + 命令。常用事件：<code>PreToolUse</code>、<code>PostToolUse</code>、<code>UserPromptSubmit</code>、<code>Stop</code>、<code>Notification</code>。</li><li><code>PreToolUse</code> 能<strong>拦截</strong>：stdin 收到工具名与输入的 JSON；exit 0 放行，exit 2 拦截并把 stderr 回喂给 Claude，其他码是非阻断错误、只展示给你。</li><li>团队共享：<code>.claude/settings.json</code> 是项目级、可提交；命令里用 <code>CLAUDE_PROJECT_DIR</code> 引用项目内脚本。</li></ul>
+<p><strong>命令 / 代码</strong></p>
+<pre><code class="language-json">{
+  &quot;hooks&quot;: {
+    &quot;PostToolUse&quot;: [
+      {
+        &quot;matcher&quot;: &quot;Edit|Write&quot;,
+        &quot;hooks&quot;: [
+          {
+            &quot;type&quot;: &quot;command&quot;,
+            &quot;command&quot;: &quot;file=$(jq -r &#x27;.tool_input.file_path&#x27;) &amp;&amp; npx prettier --write --ignore-unknown -- \&quot;$file\&quot;&quot;
+          }
+        ]
+      }
+    ]
+  }
+}</code></pre>
+<p><strong>练习</strong>：把上面这段加进 <code>.claude/settings.json</code>，让 Claude 编辑一个文件，确认被重新格式化，再用 <code>/hooks</code> 确认它出现在只读列表里。</p>
+<p><strong>坑</strong>：Claude 也可能用 <code>sed</code> 这类 shell 命令改文件，<strong>这类改动不触发该 hook</strong>；另外 <code>/hooks</code> 只提供只读查看，配置得手动改 <code>settings.json</code>。</p>
+<h2 id="s15">模块小结</h2>
+<p><strong>自测（不看笔记回答）</strong></p>
+<ol><li>一次 agentic loop 里，Claude 的哪一步决定&quot;继续还是收工&quot;？</li><li>什么情况下该 <code>/compact</code>，什么情况下该 <code>/clear</code>？</li><li><code>CLAUDE.md</code>、skill、subagent、hook 四者，各自解决什么问题？为什么不能互相替代？</li></ol>
+<p><strong>综合练习（约 40 分钟）</strong></p>
+<p>给一个真实仓库做三件事，并写下每步的判断依据：</p>
+<ol><li>用 Plan Mode 规划一个小功能，计划里包含 success criteria</li><li>写一个 <code>CLAUDE.md</code>（只留值得告诉新同事的内容）</li><li>加一个 <code>PostToolUse</code> hook 或一个 skill，二选一，并说明为什么选它而不是另一个</li></ol>
+<hr>
+<p><strong>下一站</strong>：<a href="course-02.html">模块二 · Claude Platform 101</a> —— 从这里开始，你不再只是用 agent，而是要把它写出来。</p>
+      <footer class="pagefoot">
+        <span>生成于 2026-12-10</span>
+        <span>纯静态站点 · 无后端 · 无追踪</span>
+        <a href="index.html">← 回到首页</a>
+      </footer>
+    </article>
+  </main>
+</div>
+<script src="assets/app.js"></script>
+</body>
+</html>
