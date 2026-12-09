@@ -231,8 +231,13 @@ article code {
   padding: .14em .4em;
   border-radius: 5px;
   border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
-  white-space: nowrap;
+  /* 行内代码在窄屏允许折行，否则长路径会把整页撑出横向滚动 */
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
+
+article p, article li, article blockquote { overflow-wrap: break-word; }
+article a { overflow-wrap: anywhere; }
 
 article pre {
   margin: 0 0 20px;
@@ -436,13 +441,23 @@ ul.task-list li::before {
   .toc li li { display: none; }
   .toc a { padding: 4px 10px; border-left: 0; }
   article h2 { margin-top: 40px; }
+  .table-scroll { -webkit-overflow-scrolling: touch; }
 }
 
 @media (max-width: 560px) {
   .shell, .hero, .cards, .homenote { padding-left: 18px; padding-right: 18px; }
   .topbar { padding-left: 18px; padding-right: 18px; gap: 8px; }
   .brand span.name { display: none; }
-  thead th, tbody td { padding: 9px 11px; }
+  article h1 { font-size: 24px; }
+  article h2 { font-size: 19px; margin-top: 34px; padding-top: 18px; }
+  article h3 { font-size: 16.5px; }
+  article p, article li { font-size: 15.5px; }
+  article pre { padding: 12px 14px; font-size: 12.5px; border-radius: 10px; }
+  article ul, article ol { padding-left: 18px; }
+  thead th, tbody td { padding: 9px 11px; font-size: 13.5px; }
+  thead th { font-size: 12px; }
+  .toc { font-size: 13px; }
+  .pagefoot { font-size: 12.5px; }
 }
 
 @media print {

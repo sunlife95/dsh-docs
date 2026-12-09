@@ -368,6 +368,8 @@ PAGE_TMPL = """<!doctype html>
 <title>{title} · {site}</title>
 <meta name="description" content="{desc}">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161614" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
 </head>
@@ -407,6 +409,8 @@ INDEX_TMPL = """<!doctype html>
 <title>{site}</title>
 <meta name="description" content="AI 学习路线、DSH 部署方案与 35 讲中文讲义，可随时查阅的静态文档。">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161614" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
 </head>
