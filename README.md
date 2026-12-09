@@ -1,4 +1,4 @@
-# 学习与部署 · 静态站点
+﻿# 学习与部署 · 静态站点
 
 两份文档的网页版，纯静态、零依赖、可直接丢到 GitHub Pages。
 
@@ -11,7 +11,6 @@ github-pages/
 ├── docs/                  # ← 这就是要发布的目录
 │   ├── index.html         # 首页（两张卡片）
 │   ├── learning-path.html # 学习路线
-│   ├── deployment.html    # 部署方案
 │   ├── .nojekyll          # 关掉 Jekyll，保证 assets 原样发布
 │   └── assets/
 │       ├── style.css      # 全部样式（含深色模式、移动端、打印）
@@ -20,10 +19,10 @@ github-pages/
 └── README.md
 ```
 
-内容来源是同目录上一级的两个 Markdown 文件：
+内容来源是同目录上一级的 Markdown 文件：
 
-- `../ai-learning-path-agent.md`
-- `../dsh-public-access-plan.md`
+- `../ai-learning-path-agent.md` → 学习路线
+- `../course/00-总纲.md`、`01-claude-code-101.md`、`02-claude-platform-101.md`、`03-mcp.md` → 课程讲义（35 讲）
 
 ## 本地预览
 
@@ -104,3 +103,4 @@ git add . && git commit -m "docs: update" && git push
 - **没有评论/统计**：刻意不加，避免第三方脚本和追踪
 - **Markdown 支持是定制的**：只覆盖标题、段落、列表、任务列表、表格、代码块、引用、加粗、链接。用了其他语法（如脚注、图片）需要先扩展 `convert()`
 - **Windows 路径链接会退化成代码块**：原文里的 `D:\...` 链接在网页上不可达，已自动渲染成行内代码
+

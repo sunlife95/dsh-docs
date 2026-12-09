@@ -1,4 +1,4 @@
-﻿"""Build the static site from the two Markdown documents.
+"""Build the static site from the two Markdown documents.
 
 Usage:  python build_site.py
 Reads:  ../ai-learning-path-agent.md, ../dsh-public-access-plan.md
@@ -26,14 +26,6 @@ PAGES = [
         "card_title": "从零到能开发自己的 Agent",
         "card_desc": "八个阶段、约 26 小时课程 + 动手，从 AI 心智模型走到毕业项目。基于 Claude Academy 官方课程整理。",
         "card_meta": "8 周 · 5 个阶段 · 含交付物清单",
-    },
-    {
-        "slug": "deployment",
-        "source": WORKSPACE / "dsh-public-access-plan.md",
-        "tag": "部署方案",
-        "card_title": "把 DSH Web GUI 发布到公网",
-        "card_desc": "本机、隧道、Codespaces 三种形态的取舍，附带反向代理的硬性要求与安全清单。",
-        "card_meta": "3 套方案 · 验收步骤 · 安全边界",
     },
     {
         "slug": "course-00",
@@ -78,7 +70,6 @@ SLUG_MAP = {Path(page["source"]).name: f"{page['slug']}.html" for page in PAGES}
 NAV = [
     ("index.html", "首页", "index"),
     ("learning-path.html", "学习路线", "learning-path"),
-    ("deployment.html", "部署方案", "deployment"),
     ("course-00.html", "课程", "course-00"),
 ]
 
@@ -418,7 +409,7 @@ INDEX_TMPL = """<!doctype html>
 <section class="hero">
   <span class="kicker">Static docs</span>
   <h1>从学 AI 到把 AI 跑起来</h1>
-  <p class="lede">三份东西：一条从零走到能开发 agent 的学习路线，一套把本地 GUI 安全发布出去的方案，以及三门官方课 35 讲的中文讲义。全是静态页面，手机、平板、别人的电脑，打开链接就能看。</p>
+  <p class="lede">两件事：一条从零走到能开发 agent 的学习路线，以及三门官方课 35 讲的中文讲义。全是静态页面，手机、平板、别人的电脑，打开链接就能看。</p>
 </section>
 <div class="cards">
 {cards}
