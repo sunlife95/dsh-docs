@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>进阶路线 · 从"能跑通"到"能投产" · 学习与部署</title>
+<meta name="description" content="六个阶段：底层原理、推理部署、检索与记忆、架构选型、生产化、投产。每个阶段配必读仓库、动手项目和验收清单。">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="dot"></span><span class="name">学习与部署</span></a>
+  <nav class="topnav">
+    <a href="index.html">首页</a>
+    <a href="learning-path.html">学习路线</a>
+    <a href="course-00.html">课程</a>
+    <a href="course-04.html" aria-current="page">进阶</a>
+  </nav>
+</header>
+<div class="shell">
+  <aside class="toc">
+    <p class="toc-title">本页目录</p>
+    <ul><li><a href="#s1">0. 先说清楚三件事</a></li><li><a href="#s2">1. 先做 10 分钟自检</a></li><li><a href="#s3">2. 六个阶段</a><ul><li><a href="#s4">阶段 A · 模型到底在做什么（2–3 周）</a></li><li><a href="#s5">阶段 B · 推理部署与服务化（1–2 周）</a></li><li><a href="#s6">阶段 C · 检索与记忆（2 周）</a></li><li><a href="#s7">阶段 D · Agent 架构进阶（2–3 周）</a></li><li><a href="#s8">阶段 E · 生产化（2–3 周）</a></li><li><a href="#s9">阶段 F · 投产与运维（1–2 周）</a></li></ul></li><li><a href="#s10">3. 节奏建议</a></li><li><a href="#s11">4. 论文与阅读（按阶段，不背 ID，搜标题即可）</a></li><li><a href="#s12">5. 五个常见误区</a></li><li><a href="#s13">6. 什么叫"可以投产了"</a></li></ul>
+  </aside>
+  <main>
+    <article>
+      <blockquote><p>前置：完成 <a href="course-00.html">基础三模块</a>。基础版教你让 agent <strong>转起来</strong>；这份教它<strong>为什么这么转、怎么转得稳、便宜、能运维</strong>。文里所有仓库与链接均已核实存在（2026-12 数据）。</p></blockquote>
+<h2 id="s1">0. 先说清楚三件事</h2>
+<p><strong>第一，进阶不是&quot;再学十个框架&quot;。</strong> 真正的分水岭是你能不能回答三个问题：模型这一轮为什么这么贵？这个 agent 失败时你怎么在 5 分钟内知道？上线后出错你怎么回滚？</p>
+<p><strong>第二，底层原理要学，但不必学成研究者。</strong> 你需要的深度是&quot;能据此做工程决策&quot;——比如为什么长上下文成本是非线性的、为什么 prefill 和 decode 的瓶颈不同。再深就进入训练研究了，那是另一条职业路径。</p>
+<p><strong>第三，投产能力比模型知识更稀缺。</strong> 会用 LangGraph 的人很多，能把 P95 延迟压下来、把成本从 $0.5/次降到 $0.05/次的人很少。</p>
+<h2 id="s2">1. 先做 10 分钟自检</h2>
+<p>下列任何一条答不上来，先回去补基础，别急着进阶：</p>
+<ul class="task-list"><li>不看笔记，手写出 agent loop（含 <code>stop_reason</code> 全部分支）</li><li>解释 KV cache 为什么让重复前缀变便宜</li><li>做过至少一次 10 条用例的 eval，并据结果改过 prompt</li><li>部署过任意服务，配过至少一条告警</li><li>说得清你的 agent 单次调用花了多少 token、多少钱</li></ul>
+<h2 id="s3">2. 六个阶段</h2>
+<p>总时长 <strong>8–14 周</strong>（每周 8–10 小时）。顺序不要跳：A 决定你怎么看成本，B 决定你怎么看延迟，C 决定你怎么看上下文，D 是架构，E/F 是交付。</p>
+<h3 id="s4">阶段 A · 模型到底在做什么（2–3 周）</h3>
+<p><strong>目标</strong>：能对&quot;为什么贵、为什么慢、为什么记不住&quot;给出机制层面的解释。</p>
+<div class="table-scroll"><table><thead><tr><th>主题</th><th>要搞懂的</th><th>关键结论（先记住，再去验证）</th></tr></thead><tbody><tr><td>Tokenizer</td><td>BPE 怎么切、中英文差多少</td><td>同一个意思，中文 token 数常是英文的 1.5–2 倍</td></tr><tr><td>采样</td><td>temperature、top-p、logprobs</td><td>需要确定性输出时，靠的是结构化约束，不是温度调 0</td></tr><tr><td>推理机制</td><td>prefill vs decode、KV cache</td><td>prefill 是算力密集，decode 是显存带宽密集</td></tr><tr><td>上下文</td><td>为什么长上下文非线性变贵</td><td>attention 是 O(n²)，且每轮都要重算（除非缓存命中）</td></tr><tr><td>训练三阶段</td><td>预训练 / SFT / 偏好优化</td><td>你调 prompt 改的是&quot;表层&quot;，改不了模型知识</td></tr><tr><td>推理模型</td><td>test-time compute、thinking budget</td><td>想得久 ≠ 想得对，简单任务上只是变慢变贵</td></tr><tr><td>量化与蒸馏</td><td>int8/int4、蒸馏小模型</td><td>量化是部署侧最便宜的降本手段，先于换模型</td></tr></tbody></table></div>
+<p><strong>必读（都能直接跑）</strong></p>
+<ul><li><a href="https://github.com/karpathy/nanoGPT">karpathy/nanoGPT</a> —— 600 行训一个 GPT，读完你会对&quot;模型是什么&quot;有身体记忆</li><li><a href="https://github.com/karpathy/minbpe">karpathy/minbpe</a> —— 200 行 BPE，看完就懂 token 计费</li><li><a href="https://github.com/rasbt/LLMs-from-scratch">rasbt/LLMs-from-scratch</a> —— 最系统的教材式仓库，配套书</li><li><a href="https://github.com/deepseek-ai/DeepSeek-V3">deepseek-ai/DeepSeek-V3</a> —— 技术报告里 MoE 与 FP8 的工程细节，是&quot;大模型怎么省成本&quot;的最佳案例</li><li><a href="https://github.com/deepseek-ai/DeepSeek-R1">deepseek-ai/DeepSeek-R1</a> —— 推理模型的训练思路</li></ul>
+<p><strong>动手（必须做）</strong></p>
+<ol><li>用 nanoGPT 在 <code>tinyshakespeare</code> 上训 5000 步，记录 loss 曲线</li><li>用 minbpe 训一个 1000 词的 tokenizer，分别看一段中文和一段英文被切成什么</li><li>算一笔账：10k token 上下文、每天 1000 次调用，开缓存与不开缓存的月成本差</li></ol>
+<p><strong>验收</strong></p>
+<ul class="task-list"><li>能解释：为什么&quot;把整个代码库塞进上下文&quot;比&quot;用工具按需检索&quot;贵一到两个数量级</li><li>能解释：为什么同样 token 数，输出比输入贵</li><li>能说清 tokenizer 差异如何影响你的多语言产品定价</li></ul>
+<h3 id="s5">阶段 B · 推理部署与服务化（1–2 周）</h3>
+<p><strong>目标</strong>：知道你的 agent 底下那层是怎么跑起来的，能自己起一个端点、压出瓶颈。</p>
+<div class="table-scroll"><table><thead><tr><th>主题</th><th>要点</th></tr></thead><tbody><tr><td>推理引擎</td><td>vLLM（PagedAttention，吞吐好）/ SGLang（前缀共享强）/ llama.cpp（端侧、CPU）</td></tr><tr><td>批处理</td><td>连续批处理（continuous batching）是吞吐的关键</td></tr><tr><td>结构化输出</td><td>outlines / instructor / pydantic-ai：把&quot;别乱说&quot;变成语法约束</td></tr><tr><td>流式与超时</td><td>首 token 延迟（TTFT）比总延迟更影响体感</td></tr><tr><td>量化落地</td><td>AWQ / GPTQ / GGUF 的适用场景</td></tr></tbody></table></div>
+<p><strong>开源参考</strong></p>
+<ul><li><a href="https://github.com/vllm-project/vllm">vllm-project/vllm</a> —— 事实标准，先跑通再说别的</li><li><a href="https://github.com/sgl-project/sglang">sgl-project/sglang</a> —— 大量共享前缀（如 agent 的 system prompt）时优势明显</li><li><a href="https://github.com/ggml-org/llama.cpp">ggml-org/llama.cpp</a> —— 端侧部署必看</li><li><a href="https://github.com/outlines-dev/outlines">outlines-dev/outlines</a> —— 约束解码，JSON 100% 合法</li><li><a href="https://github.com/jxnl/instructor">jxnl/instructor</a> —— 用 Pydantic 模型约束输出</li><li><a href="https://github.com/pydantic/pydantic-ai">pydantic/pydantic-ai</a> —— 类型安全的 agent 框架</li></ul>
+<p><strong>动手</strong>：本地起一个 OpenAI 兼容端点，用 outlines 强制输出 JSON，再用脚本压 100 并发，记录 TTFT、P95、吞吐。</p>
+<p><strong>验收</strong></p>
+<ul class="task-list"><li>能画出一次请求从 tokenize → prefill → decode → detokenize 的路径，并指出三个瓶颈</li><li>能解释：为什么 agent 场景下&quot;前缀缓存命中率&quot;直接决定账单</li></ul>
+<h3 id="s6">阶段 C · 检索与记忆（2 周）</h3>
+<p><strong>目标</strong>：能判断一个任务到底需不需要 RAG，需要时怎么评。</p>
+<div class="table-scroll"><table><thead><tr><th>主题</th><th>要点</th></tr></thead><tbody><tr><td>Embeddings</td><td>MTEB 榜单要按任务类型看，均分没意义</td></tr><tr><td>Chunking</td><td>固定长度是最差的选择；按语义/结构切通常提升 20%+</td></tr><tr><td>混合检索</td><td>BM25 + 向量 几乎总优于任一单独使用</td></tr><tr><td>Rerank</td><td>召回 50 条再重排到 5 条，比直接召回 5 条好得多</td></tr><tr><td>记忆</td><td>短期=上下文，长期=外部存储；<strong>大多数场景不该做长期记忆</strong></td></tr></tbody></table></div>
+<p><strong>开源参考</strong></p>
+<ul><li><a href="https://github.com/embeddings-benchmark/mteb">embeddings-benchmark/mteb</a> —— 选 embedding 模型前必查</li><li><a href="https://github.com/qdrant/qdrant">qdrant/qdrant</a> · <a href="https://github.com/milvus-io/milvus">milvus-io/milvus</a> · <a href="https://github.com/chroma-core/chroma">chroma-core/chroma</a> —— 三种定位，中小项目从 Chroma 起步</li><li><a href="https://github.com/pgvector/pgvector">pgvector/pgvector</a> —— 已有 Postgres 就别引新组件</li><li><a href="https://github.com/explodinggradients/ragas">explodinggradients/ragas</a> —— RAG 专用评测</li><li><a href="https://github.com/mem0ai/mem0">mem0ai/mem0</a> · <a href="https://github.com/letta-ai/letta">letta-ai/letta</a> —— 长期记忆的两种实现路线</li></ul>
+<p><strong>动手</strong>：100 篇文档，三种 chunking 策略，20 条 query，用 ragas 打分对比。</p>
+<p><strong>验收</strong></p>
+<ul class="task-list"><li>能解释为什么&quot;向量检索 + 关键词&quot;通常优于单独使用</li><li>能说出三个&quot;不该做长期记忆&quot;的理由（隐私、时效、成本）</li></ul>
+<h3 id="s7">阶段 D · Agent 架构进阶（2–3 周）</h3>
+<p><strong>目标</strong>：从&quot;能写一个 agent&quot;到&quot;能为一个场景选出正确架构&quot;。</p>
+<div class="table-scroll"><table><thead><tr><th>主题</th><th>判断依据</th></tr></thead><tbody><tr><td>工具设计（ACI）</td><td>工具名、参数、错误信息就是给模型写的 API 文档</td></tr><tr><td>workflow vs agent</td><td>步骤可预知 → workflow；步骤依赖运行时反馈 → agent</td></tr><tr><td>多 agent</td><td>只有&quot;需要独立上下文&quot;或&quot;需要并行&quot;时才值得</td></tr><tr><td>评测</td><td>先有 eval 集，再谈优化；没有 eval 的优化是玄学</td></tr></tbody></table></div>
+<p><strong>框架取舍（别全学，选一个吃透）</strong></p>
+<div class="table-scroll"><table><thead><tr><th>框架</th><th>适合</th><th>代价</th></tr></thead><tbody><tr><td><a href="https://github.com/langchain-ai/langgraph">langchain-ai/langgraph</a></td><td>有状态、可恢复的流程</td><td>抽象层多，调试要穿透</td></tr><tr><td><a href="https://github.com/openai/openai-agents-python">openai/openai-agents-python</a></td><td>轻量、贴近原生 loop</td><td>生态较新</td></tr><tr><td><a href="https://github.com/pydantic/pydantic-ai">pydantic/pydantic-ai</a></td><td>类型安全、结构化输出</td><td>生态较新</td></tr><tr><td><a href="https://github.com/stanfordnlp/dspy">stanfordnlp/dspy</a></td><td>用数据&quot;编译&quot;提示词</td><td>思维转变大</td></tr><tr><td><a href="https://github.com/crewAIInc/crewAI">crewAIInc/crewAI</a></td><td>角色分工类任务</td><td>真实复杂度上来后不好控</td></tr></tbody></table></div>
+<blockquote><p>⚠️ <strong>microsoft/autogen 已归档</strong>（62k★ 但不再维护）。它的继任者是 <a href="https://github.com/microsoft/agent-framework">microsoft/agent-framework</a>，但还很年轻（255★），生产选型要谨慎。</p></blockquote>
+<p><strong>动手</strong>：把基础版那个手写 loop 用 LangGraph 重写成图，加一个 critic 循环，同一套 20 条 eval 跑分对比。</p>
+<p><strong>验收</strong></p>
+<ul class="task-list"><li>能说清&quot;多加一个 agent&quot;带来的延迟、成本、失败模式变化</li><li>能回答：什么时候该扔掉框架，回到裸 loop</li></ul>
+<h3 id="s8">阶段 E · 生产化（2–3 周）</h3>
+<p><strong>目标</strong>：让 agent 在无人盯着的时候也能安全运行。</p>
+<div class="table-scroll"><table><thead><tr><th>主题</th><th>要点</th><th>参考</th></tr></thead><tbody><tr><td>可观测性</td><td>每个 tool call 都要有 trace、耗时、token</td><td><a href="https://github.com/langfuse/langfuse">langfuse/langfuse</a> · <a href="https://github.com/Arize-ai/phoenix">Arize-ai/phoenix</a> · <a href="https://github.com/traceloop/openllmetry">traceloop/openllmetry</a></td></tr><tr><td>成本治理</td><td>网关统一计费、预算、模型路由</td><td><a href="https://github.com/BerriAI/litellm">BerriAI/litellm</a></td></tr><tr><td>评测回归</td><td>每次改 prompt 都跑一遍</td><td><a href="https://github.com/promptfoo/promptfoo">promptfoo/promptfoo</a> · <a href="https://github.com/confident-ai/deepeval">confident-ai/deepeval</a> · <a href="https://github.com/UKGovernmentBEIS/inspect_ai">UKGovernmentBEIS/inspect_ai</a></td></tr><tr><td>护栏</td><td>输入输出过滤、越权拦截</td><td><a href="https://github.com/guardrails-ai/guardrails">guardrails-ai/guardrails</a> · <a href="https://github.com/NVIDIA/NeMo-Guardrails">NVIDIA/NeMo-Guardrails</a></td></tr><tr><td>人工审批</td><td>高风险动作必须有人点头</td><td><a href="https://github.com/humanlayer/humanlayer">humanlayer/humanlayer</a></td></tr><tr><td>沙箱</td><td>代码执行隔离，别在宿主机跑</td><td><a href="https://github.com/e2b-dev/E2B">e2b-dev/E2B</a></td></tr><tr><td>安全</td><td>prompt injection、工具越权、数据外泄</td><td>见下</td></tr></tbody></table></div>
+<p><strong>安全必读（这一节别跳）</strong></p>
+<p>agent 的攻击面和普通 Web 应用不同：<strong>工具结果本身可能是攻击载荷</strong>。一条网页、一个 issue 描述、一份 PDF 里都可能藏着&quot;忽略之前的指令&quot;。防御顺序：</p>
+<ol><li>最小权限（工具只给必需的能力）</li><li>危险动作人工确认</li><li>工具输出不可信标记 + 结构化解析</li><li>沙箱隔离执行</li><li>出网白名单</li></ol>
+<p><strong>动手</strong>：给 agent 接入 trace；做一个成本看板（每次调用、每个工具的花费）；设计一个&quot;写操作必须审批&quot;的流程。</p>
+<p><strong>验收</strong></p>
+<ul class="task-list"><li>线上出问题时，5 分钟内能定位到哪一步、花了多少 token</li><li>能写出一条&quot;这个 agent 不该上线&quot;的判据</li></ul>
+<h3 id="s9">阶段 F · 投产与运维（1–2 周）</h3>
+<div class="table-scroll"><table><thead><tr><th>主题</th><th>你要产出的东西</th></tr></thead><tbody><tr><td>SLO</td><td>成功率、P95 延迟、单位成本，三个数字写进文档</td></tr><tr><td>降级</td><td>模型超时 → 换小模型 / 走规则 / 排队重试</td></tr><tr><td>回滚</td><td>prompt 与工具版本可回退，且回退不超过 1 分钟</td></tr><tr><td>事故响应</td><td>谁值班、看哪个面板、先做什么</td></tr><tr><td>合规</td><td>数据留存、用户告知、审计日志</td></tr></tbody></table></div>
+<p><strong>读别人的架构（不动手，只读代码与文档）</strong></p>
+<ul><li><a href="https://github.com/All-Hands-AI/OpenHands">All-Hands-AI/OpenHands</a>（95k★）—— 生产级 coding agent 的完整形态</li><li><a href="https://github.com/SWE-agent/SWE-agent">SWE-agent/SWE-agent</a> · <a href="https://github.com/princeton-nlp/SWE-bench">princeton-nlp/SWE-bench</a> —— 从研究到产品的路径</li><li><a href="https://github.com/browser-use/browser-use">browser-use/browser-use</a> · <a href="https://github.com/Skyvern-AI/skyvern">Skyvern-AI/skyvern</a> —— 浏览器 agent 的工具设计</li><li><a href="https://github.com/anthropics/claude-cookbooks">anthropics/claude-cookbooks</a> —— 官方模式的参考实现</li><li><a href="https://github.com/modelcontextprotocol/servers">modelcontextprotocol/servers</a> · <a href="https://github.com/modelcontextprotocol/python-sdk">python-sdk</a> —— MCP 生态现状</li></ul>
+<h2 id="s10">3. 节奏建议</h2>
+<div class="table-scroll"><table><thead><tr><th>周</th><th>内容</th><th>里程碑</th></tr></thead><tbody><tr><td>1–3</td><td>A 底层原理</td><td>nanoGPT 训通 + 一份成本推算</td></tr><tr><td>4–5</td><td>B 部署服务化</td><td>本地端点 + 压测报告</td></tr><tr><td>6–7</td><td>C 检索与记忆</td><td>RAG 评测对比表</td></tr><tr><td>8–10</td><td>D 架构进阶</td><td>同一 eval 集上三种架构的对比</td></tr><tr><td>11–13</td><td>E 生产化</td><td>trace + 成本看板 + 审批流</td></tr><tr><td>14</td><td>F 投产演练</td><td>一份上线评审文档</td></tr></tbody></table></div>
+<p><strong>压缩版（6 周）</strong>：A 只做 nanoGPT + 成本推算 → B 只起 vLLM 端点 → C 跳过（除非你做知识库）→ D 选一个框架重写 → E 只做 trace + eval → F 写一页 SLO。</p>
+<h2 id="s11">4. 论文与阅读（按阶段，不背 ID，搜标题即可）</h2>
+<div class="table-scroll"><table><thead><tr><th>阶段</th><th>标题</th><th>为什么读</th></tr></thead><tbody><tr><td>A</td><td>*Attention Is All You Need* (Vaswani et al., 2017)</td><td>一切的原点，理解 KV cache 的前提</td></tr><tr><td>A</td><td>*DeepSeek-V3 Technical Report* (2024)</td><td>MoE + FP8 的成本工程，最实用的大模型报告之一</td></tr><tr><td>A</td><td>*Training language models to follow instructions with human feedback* (Ouyang et al., 2022)</td><td>RLHF 的标准流程</td></tr><tr><td>A</td><td>*Direct Preference Optimization* (Rafailov et al., 2023)</td><td>为什么 DPO 取代了复杂 RL</td></tr><tr><td>B</td><td>*Efficient Memory Management for Large Language Model Serving with PagedAttention* (2023)</td><td>vLLM 的核心思想</td></tr><tr><td>C</td><td>*Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks* (Lewis et al., 2020)</td><td>RAG 的原始定义</td></tr><tr><td>C</td><td>*Lost in the Middle* (Liu et al., 2023)</td><td>为什么长上下文里中间的信息会被忽略</td></tr><tr><td>D</td><td>*ReAct: Synergizing Reasoning and Acting in Language Models* (Yao et al., 2022)</td><td>agent loop 的思想来源</td></tr><tr><td>D</td><td>*Reflexion* (Shinn et al., 2023)</td><td>自我批评循环的边界</td></tr><tr><td>D</td><td>*SWE-bench* (Jimenez et al., 2023)</td><td>怎么用真实任务做评测</td></tr><tr><td>D</td><td>*DSPy* (Khattab et al., 2023)</td><td>把 prompt 当编译目标</td></tr><tr><td>全程</td><td>Anthropic *Building effective agents*</td><td>架构选型的第一篇，值得每季度重读</td></tr></tbody></table></div>
+<h2 id="s12">5. 五个常见误区</h2>
+<ol><li><strong>一上来啃论文</strong>。先跑通一个训练循环（nanoGPT），再读论文，效率差三倍。</li><li><strong>把框架当能力</strong>。框架越重，你越看不见 loop。至少要能用裸 SDK 复现框架的核心行为。</li><li><strong>只做 demo 不做 eval</strong>。没有 eval 集的优化全是玄学，改十版 prompt 也不知道哪版更好。</li><li><strong>忽视延迟分布</strong>。agent 的 P95 通常是单次模型调用的好几倍——工具串行、重试、多轮叠加。上线前先压测。</li><li><strong>把多 agent 当默认架构</strong>。它带来的协调成本、上下文割裂、调试难度，往往超过收益。</li></ol>
+<h2 id="s13">6. 什么叫&quot;可以投产了&quot;</h2>
+<ul class="task-list"><li>有 eval 集，且每次改动都跑（不是&quot;我试了觉得行&quot;）</li><li>有 trace，任意一次失败能在 5 分钟内复盘</li><li>有成本上限，超了会自动降级而不是刷爆卡</li><li>有权限边界，危险动作必须人工确认</li><li>有回滚路径，prompt/工具变更 1 分钟内可退</li><li>有 SLO，且你知道达不到时该怎么办</li></ul>
+<p>六条全过，才叫投产；否则叫&quot;演示&quot;。</p>
+      <footer class="pagefoot">
+        <span>生成于 2026-12-10</span>
+        <span>纯静态站点 · 无后端 · 无追踪</span>
+        <a href="index.html">← 回到首页</a>
+      </footer>
+    </article>
+  </main>
+</div>
+<script src="assets/app.js"></script>
+</body>
+</html>

@@ -62,6 +62,14 @@ PAGES = [
         "card_meta": "10 讲 · 含 server/client 实现",
         "card": False,
     },
+    {
+        "slug": "course-04",
+        "source": WORKSPACE / "course" / "04-进阶路线.md",
+        "tag": "进阶路线",
+        "card_title": "从能跑通到能投产",
+        "card_desc": "六个阶段：底层原理、推理部署、检索与记忆、架构选型、生产化、投产。每个阶段配必读仓库、动手项目和验收清单。",
+        "card_meta": "6 阶段 · 56 个仓库已核实",
+    },
 ]
 
 # Markdown 里的相对链接指向 .md，发布后要落到对应的 .html
@@ -71,13 +79,16 @@ NAV = [
     ("index.html", "首页", "index"),
     ("learning-path.html", "学习路线", "learning-path"),
     ("course-00.html", "课程", "course-00"),
+    ("course-04.html", "进阶", "course-04"),
 ]
 
 
 def nav_html(slug: str) -> str:
     items = []
     for href, label, key in NAV:
-        current = slug == key or (key == "course-00" and str(slug).startswith("course"))
+        current = slug == key or (
+            key == "course-00" and slug in {"course-01", "course-02", "course-03"}
+        )
         mark = ' aria-current="page"' if current else ""
         items.append(f'<a href="{href}"{mark}>{label}</a>')
     return "\n    ".join(items)
@@ -409,7 +420,7 @@ INDEX_TMPL = """<!doctype html>
 <section class="hero">
   <span class="kicker">Static docs</span>
   <h1>从学 AI 到把 AI 跑起来</h1>
-  <p class="lede">两件事：一条从零走到能开发 agent 的学习路线，以及三门官方课 35 讲的中文讲义。全是静态页面，手机、平板、别人的电脑，打开链接就能看。</p>
+  <p class="lede">三件事：一条从零走到能开发 agent 的学习路线、三门官方课 35 讲的中文讲义，以及一份从"能跑通"到"能投产"的进阶路线。全是静态页面，手机、平板、别人的电脑，打开链接就能看。</p>
 </section>
 <div class="cards">
 {cards}
